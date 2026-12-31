@@ -160,8 +160,9 @@
   #caption {
     position: fixed; left: 50%; bottom: calc(30px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     transform: translateX(-50%) translateY(6px); z-index: 7; pointer-events: none;
-    max-width: min(88vw, 560px); text-align: center; white-space: nowrap;
-    overflow: hidden; text-overflow: ellipsis;
+    width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box;
+    padding: 2px 10px; text-align: center; white-space: normal;
+    overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
     color: rgba(255, 233, 196, .94); opacity: 0; transition: opacity .7s ease, transform .7s ease;
     font-family: "STKaiti", "KaiTi", "Songti SC", "Noto Serif SC", serif;
     font-size: 17px; letter-spacing: .22em; text-indent: .22em;
@@ -336,7 +337,7 @@
     </section>
     <section class="page right">
       <label for="diaryNote">这一站，我想记住——</label>
-      <textarea id="diaryNote" maxlength="240" placeholder="给这一站留一句话"></textarea>
+      <textarea id="diaryNote" maxlength="240" placeholder="写下一句自己的回忆"></textarea>
       <div class="actions">
         <button type="button" id="diaryFinaleBtn">取出 2027 单程票</button>
         <button type="button" id="diaryIndexBtn">选一站出发</button>
@@ -362,7 +363,7 @@
 <aside id="guideSign" aria-label="乘车指南">
   <h2>第一次乘车</h2>
   <p>点<b>亮窗</b>坐进去 · 点<b>站牌</b>停靠<br>
-  点<b>纪念物</b>收进日记，留一句话<br>
+  点<b>纪念物</b>收进日记，写一句回忆<br>
   点<b>车票</b>下一站 · <b>选站册</b>选月份<br>
   <b>调速器</b>加速 · <b>下车拉环</b>回车外<br>
   拖动环顾 · 缩放 · 点任意处有声<br>
@@ -1142,18 +1143,26 @@
   }
 
   /* ============================================================ ocean + planar reflection */
-  var reflScale = lightRig ? (isMobile ? 0.24 : 0.42) : 0.30;
+  var reflScale = lightRig ? (isMobile ? 0.32 : 0.50) : 0.34;
   var reflRT = new THREE.WebGLRenderTarget(
     Math.max(192, Math.round(viewW() * reflScale)),
     Math.max(192, Math.round(viewH() * reflScale)),
     // half-float render targets are a known flicker/artifact source on
     // phone GPUs; the reflection is contrast-reduced in the ocean
     // shader anyway, so 8-bit is plenty on mobile
-    { type: isMobile ? THREE.UnsignedByteType : THREE.HalfFloatType, samples: lightRig && !isMobile ? 2 : 0 }
+    { type: isMobile ? THREE.UnsignedByteType : THREE.HalfFloatType,
+      samples: lightRig && !isMobile ? 2 : 0,
+      generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter, anisotropy: 4 }
   );
+  /* Transparent glows/particles are the flicker source in a planar
+     reflection: their sorting flips with the mirrored camera. They
+     register here and sit out the reflection pass; opaque station,
+     train, lamps and signs still reflect. */
+  var reflectionHidden = [];
   var virtualCamera = new THREE.PerspectiveCamera();
   var reflTextureMatrix = new THREE.Matrix4();
-  var reflEvery = lightRig ? 1 : 4;
+  var reflEvery = isMobile ? 2 : 1;
   var reflFrame = 0;
 
   var rippleData = [];
@@ -1241,7 +1250,7 @@
         '  float nStrength = mix(0.35, 1.0, detailFade);',
         '  vec3 normal = normalize(vec3(-(hx - h0) / e * 0.30 * nStrength, 1.0, -(hz - h0) / e * 0.30 * nStrength));',
         '  float fres = 0.035 + 0.965 * pow(1.0 - max(dot(viewDir, normal), 0.0), 5.0);',
-        '  float reflAmt = clamp(0.14 + fres * 0.44, 0.14, 0.52);',
+        '  float reflAmt = clamp(0.13 + fres * 0.38, 0.13, 0.46);',
         '  vec3 deep = mix(srgb(vec3(0.035, 0.125, 0.200)), srgb(vec3(0.075, 0.235, 0.320)),',
         '                  0.5 + 0.5 * sin(p.x * 0.045 + p.y * 0.031 + uTime * 0.03));',
         '  vec3 reflCol;',
@@ -1249,15 +1258,15 @@
         '    vec2 ruv = vRefl.xy / vRefl.w;',
         // fine horizontal ripple bands break the reflected window light;
         // distortion follows the surface, so it tracks camera and sources
-        '    float bandN = fbm(vec3(p.x * 0.55, p.y * 3.4, uTime * 0.14));',
-        '    float fine = sin(p.y * 16.0 + bandN * 14.0 + uTime * 0.9);',
-        '    ruv.x += normal.x * mix(0.010, 0.045, detailFade);',
-        '    ruv.y += normal.z * mix(0.014, 0.060, detailFade)',
-        '           + fine * 0.0016 * detailFade',
-        '           + (bandN - 0.5) * 0.016 * mix(0.10, 1.0, detailFade);',
+        '    float bandN = fbm(vec3(p.x * 0.28, p.y * 1.35, uTime * 0.045));',
+        '    float fine = sin(p.y * 6.5 + bandN * 7.0 + uTime * 0.32);',
+        '    ruv.x += normal.x * mix(0.005, 0.020, detailFade);',
+        '    ruv.y += normal.z * mix(0.007, 0.026, detailFade)',
+        '           + fine * 0.0006 * detailFade',
+        '           + (bandN - 0.5) * 0.006 * mix(0.10, 1.0, detailFade);',
         '    ruv = clamp(ruv, 0.0015, 0.9985);',
         // vertical multi-tap softening: no crisp second train under the water
-        '    float blurY = mix(0.0030, 0.0110, detailFade);',
+        '    float blurY = mix(0.0050, 0.0160, detailFade);',
         '    reflCol = texture2D(uReflection, ruv).rgb * 0.34',
         '            + texture2D(uReflection, ruv + vec2(0.0, blurY)).rgb * 0.22',
         '            + texture2D(uReflection, ruv - vec2(0.0, blurY)).rgb * 0.22',
@@ -1340,17 +1349,16 @@
   var _camPos = new THREE.Vector3(), _lookAt = new THREE.Vector3();
   var _view = new THREE.Vector3(), _target = new THREE.Vector3(), _q = new THREE.Vector4();
   var _clipPlane = new THREE.Vector4();
+  var _origin = new THREE.Vector3(0, 0, 0);
   function updateReflection() {
     _camPos.setFromMatrixPosition(camera.matrixWorld);
-    _view.subVectors(new THREE.Vector3(0, 0, 0), _camPos);
+    _view.subVectors(_origin, _camPos);
     if (_view.dot(_reflNormal) > 0) return; // camera below plane
     _view.reflect(_reflNormal).negate();
-    _view.add(new THREE.Vector3(0, 0, 0));
     virtualCamera.position.copy(_view);
     _lookAt.set(0, 0, -1).applyQuaternion(camera.quaternion).add(_camPos);
-    _target.subVectors(new THREE.Vector3(0, 0, 0), _lookAt);
+    _target.subVectors(_origin, _lookAt);
     _target.reflect(_reflNormal).negate();
-    _target.add(new THREE.Vector3(0, 0, 0));
     virtualCamera.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
     virtualCamera.up.reflect(_reflNormal);
     virtualCamera.lookAt(_target);
@@ -1371,7 +1379,7 @@
     reflTextureMatrix.multiply(virtualCamera.projectionMatrix);
     reflTextureMatrix.multiply(virtualCamera.matrixWorldInverse);
     // oblique near-plane clipping at y = 0
-    _reflPlane.setFromNormalAndCoplanarPoint(_reflNormal, new THREE.Vector3(0, 0, 0));
+    _reflPlane.setFromNormalAndCoplanarPoint(_reflNormal, _origin);
     _reflPlane.applyMatrix4(virtualCamera.matrixWorldInverse);
     _clipPlane.set(_reflPlane.normal.x, _reflPlane.normal.y, _reflPlane.normal.z, _reflPlane.constant);
     var pm = virtualCamera.projectionMatrix;
@@ -1392,8 +1400,14 @@
     if (bolts) { bolts.visible = false; fasteners.visible = false; piles.visible = false; }
     // additive particle sparkle in the reflection pops frame to frame
     // on phones; the water keeps train, windows, stations and sky
-    var hideParticles = isMobile && typeof steam !== 'undefined';
+    var hideParticles = typeof steam !== 'undefined';
     if (hideParticles) { steam.visible = false; stardust.visible = false; foam.visible = false; }
+    var hiddenStates = updateReflection._hidden || (updateReflection._hidden = []);
+    hiddenStates.length = reflectionHidden.length;
+    for (var hi2 = 0; hi2 < reflectionHidden.length; hi2++) {
+      hiddenStates[hi2] = reflectionHidden[hi2].visible;
+      reflectionHidden[hi2].visible = false;
+    }
     renderer.setRenderTarget(reflRT);
     renderer.state.buffers.depth.setMask(true);
     renderer.clear();
@@ -1407,6 +1421,7 @@
     if (moonVeilSprite) moonVeilSprite.visible = true;
     if (bolts) { bolts.visible = true; fasteners.visible = true; piles.visible = true; }
     if (hideParticles) { steam.visible = true; stardust.visible = true; foam.visible = true; }
+    reflectionHidden.forEach(function (obj, hi) { obj.visible = hiddenStates[hi]; });
   }
 
   /* ============================================================ environment + lights */
@@ -2401,7 +2416,7 @@
   var userMoved = false;
   var lastInteract = -100;
   var camTween = null;
-  controls.addEventListener('start', function () { userMoved = true; camTween = null; });
+  controls.addEventListener('start', function () { userMoved = true; if (mode === 'outside') camTween = null; else finishCamTween(); });
   controls.addEventListener('end', function () { lastInteract = elapsed; });
 
   var TARGET_BOX = {
@@ -2488,11 +2503,27 @@
     }
     camTween = {
       t: 0, dur: dur || 1.8, curve: curve, onDone: onDone || null,
+      startedAt: performance.now(),
       fromPos: camera.position.clone(), toPos: pos.clone(),
       fromTgt: controls.target.clone(), toTgt: tgt.clone(),
       fromFov: camera.fov, toFov: fov || camera.fov
     };
     controls.enabled = false;
+  }
+  /* A tween must always land: cancelling one mid-flight used to
+     strand mode='transit' with controls disabled forever. Any
+     interruption now snaps to the destination and runs onDone. */
+  function finishCamTween() {
+    if (!camTween) return;
+    var tw = camTween;
+    camTween = null;
+    camera.position.copy(tw.toPos);
+    controls.target.copy(tw.toTgt);
+    camera.fov = tw.toFov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(controls.target);
+    controls.enabled = (typeof mode === 'undefined' || mode === 'outside');
+    if (tw.onDone) tw.onDone();
   }
   function returnToHero(dur) {
     var pose = heroPose();
@@ -2563,13 +2594,15 @@
     }
     if (wasMobile !== isMobile) {
       renderer.toneMappingExposure = 1.17;
-      reflScale = lightRig ? (isMobile ? 0.24 : 0.42) : 0.30;
+      reflScale = lightRig ? (isMobile ? 0.32 : 0.50) : 0.34;
       var oldRefl = reflRT;
       reflRT = new THREE.WebGLRenderTarget(
         Math.max(192, Math.round(w * reflScale)),
         Math.max(192, Math.round(h * reflScale)),
         { type: isMobile ? THREE.UnsignedByteType : THREE.HalfFloatType,
-          samples: lightRig && !isMobile ? 2 : 0 }
+          samples: lightRig && !isMobile ? 2 : 0,
+          generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
+          magFilter: THREE.LinearFilter, anisotropy: 4 }
       );
       oceanUniforms.uReflection.value = reflRT.texture;
       oceanUniforms.uSparkle.value = isMobile ? 0.45 : 1.0;
@@ -2673,7 +2706,7 @@
     }
     if (typeof mode !== 'undefined' && mode !== 'transit' && e.pointerType !== 'touch') {
       var nowMs = performance.now();
-      if (nowMs - (renderer.domElement._hoverAt || 0) > 70) {
+      if (nowMs - (renderer.domElement._hoverAt || 0) > 130) {
         renderer.domElement._hoverAt = nowMs;
         var hoverRay = pointerRay(e);
         renderer.domElement.style.cursor = pickJourney(hoverRay) ? 'pointer' : '';
@@ -2707,6 +2740,7 @@
       return;
     }
     if (typeof mode !== 'undefined' && mode === 'transit') return;
+    if (typeof mode !== 'undefined' && mode !== 'outside') { finishCamTween(); return; }
     camTween = null;
     controls.enabled = true;
   });
@@ -2942,6 +2976,11 @@
     if (FIN.phase === 'lever' || FIN.phase === 'run') return;
     guideSignOpen = false;
     guideSyncSign();
+    /* one tap goes all the way: the request is queued, the finale
+       scenery finishes loading in slices, the camera boards and
+       walks to the lever. Nothing builds synchronously here, and
+       a watchdog guarantees the queue can never deadlock. */
+    if (typeof finRequestEntry === 'function') { finRequestEntry(); return; }
     if (FIN.arrived || FIN.phase === 'done') { finReplay(); return; }
     finTakeTicket();
   }
@@ -2971,10 +3010,10 @@
     }
     if (fin && (fin.arrived || fin.phase === 'done') && mode === 'inside') {
       if (!fin.flipped && !guideKnown('flip')) {
-        return { key: 'flip', text: '点桌上的车票，翻到背面', at: [0.04, TRAIN_Y + 2.10, 0.98], glow: 0.95 };
+        return { key: 'flip', text: '点桌上的车票，翻到背面', at: [0.14, TRAIN_Y + 2.05, 1.12], glow: 0.95 };
       }
       if (fin.flipped && !guideKnown('replay')) {
-        return { key: 'replay', text: '点背面的回程章，再次出发', at: [0.04, TRAIN_Y + 2.10, 0.98], glow: 0.95 };
+        return { key: 'replay', text: '点背面的回程章，再次出发', at: [0.14, TRAIN_Y + 2.05, 1.12], glow: 0.95 };
       }
     }
     if (mode === 'outside') {
@@ -3002,7 +3041,7 @@
     /* inside: the December ticket outranks everything else */
     if (fin && fin.phase === 'idle' && !fin.arrived && !guideKnown('finale') &&
         (stoppedAt === 11 || fin.taken)) {
-      return { key: 'finale', text: '点红章单程票「前往零点」', at: [0.04, TRAIN_Y + 2.10, 0.98], glow: 1.0 };
+      return { key: 'finale', text: '点红章单程票「前往零点」', at: [0.14, TRAIN_Y + 2.05, 1.12], glow: 1.0 };
     }
     if (stoppedAt >= 0 && !diaryState.photos[stoppedAt] && !guideKnown('memento')) {
       var mc = MEMO_CENTERS[stoppedAt];
@@ -3021,15 +3060,15 @@
     }
     if (stoppedAt >= 0 && !guideKnown('depart')) {
       return { key: 'depart', text: '点桌边车票「下一站」，出发',
-               at: [SEAT_X + 0.08, TRAIN_Y + 2.14, 1.30], glow: 0.85 };
+               at: [0.50, TRAIN_Y + 2.08, 1.28], glow: 0.85 };
     }
     if (!guideKnown('diary')) {
-      return { key: 'diary', text: '点桌上的日记，留一句话',
-               at: [SEAT_X + 0.21, TRAIN_Y + 2.12, 1.02], glow: 0.85 };
+      return { key: 'diary', text: '点桌上的日记，写一句回忆',
+               at: [0.50, TRAIN_Y + 2.10, 0.94], glow: 0.85 };
     }
     if (!guideKnown('route')) {
       return { key: 'route', text: '点「选一站出发」册子，选任意月份',
-               at: [SEAT_X - 0.24, TRAIN_Y + 2.02, 0.60], glow: 0.8 };
+               at: [0.15, TRAIN_Y + 2.00, 0.67], glow: 0.8 };
     }
     if (!guideKnown('speed')) {
       return { key: 'speed', text: '点黄铜调速器，加速',
@@ -3044,29 +3083,37 @@
     }
     if (fin && fin.phase === 'idle' && !fin.arrived && !guideKnown('finale')) {
       return { key: 'finale', text: '桌上红章单程票「前往零点」，点它跨年',
-               at: [0.04, TRAIN_Y + 2.10, 0.98], glow: 1.0 };
+               at: [0.14, TRAIN_Y + 2.05, 1.12], glow: 1.0 };
     }
     return null;
   }
   var guideGlow = null;
   var guideVec = null;
   var guideLastKey = '';
+  var guideDomCache = { ready: false, entryShow: null, entryArrived: null,
+                        tagX: -1, tagY: -1, tagDocked: null, tagShow: null };
   function guideTick() {
     if (!window.__veilDone) return;
-    document.body.classList.add('guide-ready');
+    if (!guideDomCache.ready) {
+      guideDomCache.ready = true;
+      document.body.classList.add('guide-ready');
+    }
     var fin = (typeof FIN !== 'undefined' && FIN) ? FIN : null;
     if (finaleEntryEl) {
       var showEntry = !(fin && (fin.phase === 'lever' || fin.phase === 'run'));
-      finaleEntryEl.classList.toggle('show', showEntry);
-      var title = document.getElementById('finaleEntryTitle');
-      var sub = document.getElementById('finaleEntrySub');
-      if (title && sub) {
-        if (fin && (fin.arrived || fin.phase === 'done')) {
-          title.textContent = '回程章';
-          sub.textContent = '下一站，明天 · 再次出发';
-        } else {
-          title.textContent = '前往零点';
-          sub.textContent = '跨年终章 · 2026 → 2027';
+      if (guideDomCache.entryShow !== showEntry) {
+        guideDomCache.entryShow = showEntry;
+        finaleEntryEl.classList.toggle('show', showEntry);
+      }
+      var arrived = !!(fin && (fin.arrived || fin.phase === 'done'));
+      if (guideDomCache.entryArrived !== arrived) {
+        guideDomCache.entryArrived = arrived;
+        var title = document.getElementById('finaleEntryTitle');
+        var sub = document.getElementById('finaleEntrySub');
+        if (title && sub) {
+          title.textContent = arrived ? '回程章' : '前往零点';
+          sub.textContent = arrived ? '下一站，明天 · 再次出发'
+                                    : '跨年终章 · 2026 → 2027';
         }
       }
     }
@@ -3084,12 +3131,16 @@
       guideVec = new THREE.Vector3();
     }
     if (!step) {
-      if (guideTagEl) guideTagEl.classList.remove('show');
-      if (guideRingEl) guideRingEl.classList.remove('show');
+      if (guideDomCache.tagShow !== false) {
+        guideDomCache.tagShow = false;
+        if (guideTagEl) guideTagEl.classList.remove('show');
+        if (guideRingEl) guideRingEl.classList.remove('show');
+      }
       if (guideGlow) guideGlow.material.opacity = 0;
       guideLastKey = '';
       return;
     }
+    guideDomCache.tagShow = true;
     if (guideTagEl && step.key !== guideLastKey) guideTagEl.textContent = step.text;
     guideLastKey = step.key;
     var w = viewW(), h = viewH();
@@ -3117,18 +3168,23 @@
     } else if (guideGlow) {
       guideGlow.material.opacity = 0;
     }
-    x = Math.max(96, Math.min(w - 96, x));
-    y = Math.max(72, Math.min(h - 64, y));
-    if (guideTagEl) {
-      guideTagEl.style.left = x + 'px';
-      guideTagEl.style.top = y + 'px';
-      guideTagEl.classList.toggle('docked', docked);
-      guideTagEl.classList.add('show');
-    }
-    if (guideRingEl) {
-      guideRingEl.style.left = x + 'px';
-      guideRingEl.style.top = y + 'px';
-      guideRingEl.classList.toggle('show', !docked);
+    x = Math.round(Math.max(96, Math.min(w - 96, x)));
+    y = Math.round(Math.max(72, Math.min(h - 64, y)));
+    if (x !== guideDomCache.tagX || y !== guideDomCache.tagY ||
+        docked !== guideDomCache.tagDocked) {
+      guideDomCache.tagX = x; guideDomCache.tagY = y;
+      guideDomCache.tagDocked = docked;
+      if (guideTagEl) {
+        guideTagEl.style.left = x + 'px';
+        guideTagEl.style.top = y + 'px';
+        guideTagEl.classList.toggle('docked', docked);
+        guideTagEl.classList.add('show');
+      }
+      if (guideRingEl) {
+        guideRingEl.style.left = x + 'px';
+        guideRingEl.style.top = y + 'px';
+        guideRingEl.classList.toggle('show', !docked);
+      }
     }
   }
 
@@ -3193,22 +3249,32 @@
   }
   var KAI = '"STKaiti","KaiTi","Songti SC","Noto Serif SC",serif';
 
+  var MONTH_ACCENT_CSS = ['#d84a5e', '#f0a8c4', '#f6c3d4', '#f2c14e', '#9ed06e', '#b9cdee',
+    '#6fe3ae', '#ffb46b', '#e0aa62', '#e8763c', '#d84a5e', '#7fd0a0'];
   function signTexture(i) {
-    return canvasTex(1024, 224, function (g, w, h) {
+    return canvasTex(1280, 320, function (g, w, h) {
+      var accent = MONTH_ACCENT_CSS[i];
       var grad = g.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#173d33'); grad.addColorStop(1, '#0e2c24');
+      grad.addColorStop(0, '#1a4638'); grad.addColorStop(1, '#0c2a20');
       g.fillStyle = grad; g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#e8dcc0'; g.lineWidth = 7; rr(g, 16, 16, w - 32, h - 32, 26); g.stroke();
-      g.strokeStyle = 'rgba(201,162,39,.75)'; g.lineWidth = 2.5; rr(g, 34, 34, w - 68, h - 68, 18); g.stroke();
-      g.fillStyle = '#f4ead2'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = '600 104px ' + KAI;
-      g.fillText(MONTHS[i].n + ' · ' + MONTHS[i].name, w / 2, h / 2 - 14);
-      g.fillStyle = 'rgba(232,220,192,.72)';
-      g.font = '30px Georgia, serif';
-      g.fillText('T H E   L A S T   T R A I N   ·   2 3 : 5 9', w / 2, h - 52);
-      [[52, 52], [w - 52, 52], [52, h - 52], [w - 52, h - 52]].forEach(function (p) {
-        g.fillStyle = '#c9a227'; g.beginPath(); g.arc(p[0], p[1], 9, 0, 7); g.fill();
-        g.fillStyle = 'rgba(255,240,200,.8)'; g.beginPath(); g.arc(p[0] - 3, p[1] - 3, 3, 0, 7); g.fill();
+      g.fillStyle = accent; g.fillRect(0, 0, w, 16); g.fillRect(0, h - 16, w, 16);
+      g.strokeStyle = '#f4ead2'; g.lineWidth = 8; rr(g, 22, 30, w - 44, h - 60, 28); g.stroke();
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      /* the month is the headline: readable from down the track */
+      g.shadowColor = accent; g.shadowBlur = 26;
+      g.fillStyle = '#fff6df';
+      g.font = '700 158px ' + KAI;
+      g.fillText(MONTHS[i].n, w / 2 - 218, h / 2 - 18);
+      g.shadowBlur = 0;
+      g.fillStyle = accent;
+      g.font = '700 118px ' + KAI;
+      g.fillText(MONTHS[i].name, w / 2 + 238, h / 2 - 18);
+      g.fillStyle = accent; g.fillRect(w / 2 - 12, 74, 5, h - 148);
+      g.fillStyle = 'rgba(244,234,210,.78)';
+      g.font = '34px Georgia, serif';
+      g.fillText('T H E   L A S T   T R A I N   ·   2 3 : 5 9', w / 2, h - 58);
+      [[64, 66], [w - 64, 66], [64, h - 66], [w - 64, h - 66]].forEach(function (pt) {
+        g.fillStyle = '#c9a227'; g.beginPath(); g.arc(pt[0], pt[1], 10, 0, 7); g.fill();
       });
     });
   }
@@ -3599,6 +3665,7 @@
     sp.scale.set(scale, scale, 1);
     sp.renderOrder = 12;
     parent.add(sp);
+    if (typeof reflectionHidden !== 'undefined') reflectionHidden.push(sp);
     return sp;
   }
 
@@ -3708,7 +3775,7 @@
     g.font = '44px ' + KAI; g.fillStyle = '#6b532f';
     g.fillText(nxt >= 0 ? MONTHS[nxt].n + ' · ' + MONTHS[nxt].name : '', 56, 228);
     g.font = '30px ' + KAI; g.fillStyle = '#8a6c3c';
-    g.fillText('点我出发 · 点日记留句话', 56, 272);
+    g.fillText('点我出发 · 点日记写回忆', 56, 272);
     g.save(); g.translate(w - 76, h / 2); g.rotate(Math.PI / 2);
     g.textAlign = 'center'; g.font = '600 40px ' + KAI; g.fillStyle = '#7c2233';
     g.fillText(stoppedAt >= 0 ? '出发' : SPEED_NAMES[speedTier], 0, 14);
@@ -3730,8 +3797,8 @@
     var TABLE_Y = 1.83;   // real cloth top of the GLB table
 
     /* the model's own reading lamp, given its glow and light pool */
-    lampGlow = glowSprite(g, SEAT_X - 0.16, 2.14, 1.13, 0.62, 0.34, 0xffbe78);
-    glowSprite(g, SEAT_X, 2.48, 1.50, 0.95, 0.12, 0xffc98a);
+    lampGlow = glowSprite(g, 0.70, 2.30, 1.10, 0.48, 0.30, 0xffbe78);
+    glowSprite(g, SEAT_X, 2.52, 1.34, 0.66, 0.08, 0xffc98a);
     var lampLight = new THREE.PointLight(0xffb46b, 0.95, 3.6, 2);
     lampLight.position.set(SEAT_X - 0.05, 2.22, 1.02);
     g.add(lampLight);
@@ -3742,37 +3809,38 @@
     /* brass reading lamp at the table's window corner: shade above the
        seat-back line so it reads from the platform, clear of the diary
        stand (x<=0.74, z<=1.15), the ticket (top y=2.22) and the frame */
-    cyl(g, 0.055, 0.07, 0.025, MAT.brassAged, 0.64, TABLE_Y + 0.013, 1.24, 14);
-    cyl(g, 0.011, 0.011, 0.46, MAT.brassAged, 0.64, TABLE_Y + 0.25, 1.24, 8);
+    cyl(g, 0.055, 0.07, 0.025, MAT.brassAged, 0.74, TABLE_Y + 0.013, 1.18, 14);
+    cyl(g, 0.011, 0.011, 0.46, MAT.brassAged, 0.74, TABLE_Y + 0.25, 1.18, 8);
     var shade = new THREE.Mesh(
       new THREE.CylinderGeometry(0.045, 0.105, 0.13, 18, 1, true),
       new THREE.MeshStandardMaterial({ color: 0x8a6a34, roughness: 0.45, metalness: 0.75,
         side: THREE.DoubleSide, emissive: 0xff9a4d, emissiveIntensity: 0.35 })
     );
-    shade.position.set(0.64, 2.36, 1.24);
+    shade.position.set(0.74, 2.36, 1.18);
     g.add(shade);
-    var bulb = sph(g, 0.032, new THREE.MeshBasicMaterial({ color: 0xffe2b0 }), 0.64, 2.31, 1.24);
+    var bulb = sph(g, 0.032, new THREE.MeshBasicMaterial({ color: 0xffe2b0 }), 0.74, 2.31, 1.18);
     bulb.castShadow = false;
-    glowSprite(g, 0.64, 2.33, 1.24, 0.55, 0.42, 0xffbe78);
+    glowSprite(g, 0.74, 2.33, 1.18, 0.44, 0.38, 0xffbe78);
 
     /* open diary on the table, clear of the lamp stem at (0.18, 1.15) */
     diaryGroup = new THREE.Group();
-    diaryGroup.position.set(SEAT_X + 0.21, 2.10, 1.02);
+    diaryGroup.position.set(0.50, 2.08, 0.94);
     diaryGroup.rotation.y = 0.04;
-    diaryGroup.rotation.x = -0.55;
+    diaryGroup.rotation.x = -0.50;
+    diaryGroup.scale.setScalar(0.92);
     g.add(diaryGroup);
     bx(diaryGroup, 0.52, 0.010, 0.39, MAT.brassAged, 0, -0.014, 0);
     bx(diaryGroup, 0.50, 0.022, 0.37, MAT.velvetDark, 0, -0.004, 0);
     /* reading-stand legs down to the table cloth */
-    [-0.18, 0.18].forEach(function (dx) {
-      var leg = cyl(g, 0.012, 0.012, 0.34, MAT.brassAged,
-        SEAT_X + 0.21 + dx, TABLE_Y + 0.15, 0.90, 8);
-      leg.rotation.x = 0.35;
-      var prop = cyl(g, 0.010, 0.010, 0.40, MAT.brassAged,
-        SEAT_X + 0.21 + dx, TABLE_Y + 0.19, 1.10, 8);
-      prop.rotation.x = -0.42;
+    bx(g, 0.40, 0.025, 0.34, MAT.walnutDark, 0.50, TABLE_Y + 0.013, 0.94);
+    [-0.16, 0.16].forEach(function (dx) {
+      var leg = cyl(g, 0.012, 0.012, 0.30, MAT.brassAged,
+        0.50 + dx, TABLE_Y + 0.16, 0.845, 8);
+      leg.rotation.x = 0.30;
+      var prop = cyl(g, 0.010, 0.010, 0.34, MAT.brassAged,
+        0.50 + dx, TABLE_Y + 0.18, 1.045, 8);
+      prop.rotation.x = -0.38;
     });
-    bx(g, 0.38, 0.025, 0.30, MAT.walnutDark, SEAT_X + 0.21, TABLE_Y + 0.013, 1.00);
     var pages = new THREE.Mesh(
       new THREE.PlaneGeometry(0.48, 0.35),
       new THREE.MeshStandardMaterial({
@@ -3802,15 +3870,15 @@
     flipPage.position.x = -0.12;
     diaryFlipGroup.add(flipPage);
     diaryFlipGroup.userData.page = flipPage;
-    var pen = cyl(g, 0.010, 0.013, 0.24, MAT.ironDark, SEAT_X - 0.04, TABLE_Y + 0.014, 0.62, 10);
+    var pen = cyl(g, 0.010, 0.013, 0.20, MAT.ironDark, 0.35, TABLE_Y + 0.014, 0.585, 10);
     pen.rotation.x = Math.PI / 2; pen.rotation.y = 0.25;
     /* desk proxies hug the visible silhouettes: inflated boxes here
        used to swallow taps meant for the 前往零点 ticket behind them */
-    pickProxy(g, 0.52, 0.34, 0.38, SEAT_X + 0.21, 2.08, 1.02, 'diary');
+    pickProxy(g, 0.48, 0.32, 0.34, 0.50, 2.06, 0.94, 'diary');
 
     /* half a cup of coffee on the sill, clear of glass and diary */
     var coffee = new THREE.Group();
-    coffee.position.set(SEAT_X + 0.24, TABLE_Y, 0.62);
+    coffee.position.set(0.58, TABLE_Y, 0.63);
     g.add(coffee);
     var cupMat = std(0x1d4a4a, 0.42);
     cyl(coffee, 0.085, 0.058, 0.014, cupMat, 0, 0.007, 0);
@@ -3859,8 +3927,9 @@
       g2.fillText('单程', 0, 14); g2.restore();
     });
     ticketMesh = new THREE.Group();
-    ticketMesh.position.set(SEAT_X + 0.08, 2.115, 1.30);
-    ticketMesh.rotation.x = 0.24;
+    ticketMesh.position.set(0.50, 2.06, 1.295);
+    ticketMesh.rotation.x = 0.18;
+    ticketMesh.scale.setScalar(0.82);
     g.add(ticketMesh);
     var ticketFront = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.272),
       new THREE.MeshStandardMaterial({ map: ticketFrontTex, roughness: 0.85 }));
@@ -3874,7 +3943,7 @@
     ticketBack.rotation.y = Math.PI;
     ticketMesh.add(ticketBack);
     bx(ticketMesh, 0.60, 0.018, 0.03, MAT.brassAged, 0, -0.142, 0);
-    pickProxy(g, 0.60, 0.34, 0.24, SEAT_X + 0.08, 2.115, 1.28, 'ticket');
+    pickProxy(g, 0.50, 0.30, 0.20, 0.50, 2.06, 1.28, 'ticket');
 
     /* ticket album on the aisle corner of the table: 选一站出发 */
     var albumTex = canvasTex(512, 384, function (g2, w, h) {
@@ -3894,8 +3963,9 @@
       g2.fillText('T W E L V E   S T A T I O N S', w / 2 + 26, 316);
     });
     var album = new THREE.Group();
-    album.position.set(SEAT_X - 0.24, TABLE_Y, 0.60);
-    album.rotation.y = -0.18;
+    album.position.set(0.15, TABLE_Y, 0.67);
+    album.rotation.y = -0.14;
+    album.scale.setScalar(0.92);
     g.add(album);
     bx(album, 0.22, 0.024, 0.15, MAT.walnutDark, 0, 0.012, 0.01);
     var albumCard = new THREE.Group();
@@ -3915,7 +3985,7 @@
     albumCard.add(albumBack);
     bx(albumCard, 0.27, 0.205, 0.012, MAT.velvetDark, 0, 0, 0);
     glowSprite(album, 0, 0.16, -0.08, 0.42, 0.12, 0xffd9a0);
-    pickProxy(g, 0.32, 0.28, 0.28, SEAT_X - 0.24, TABLE_Y + 0.115, 0.60, 'route');
+    pickProxy(g, 0.30, 0.26, 0.26, 0.15, TABLE_Y + 0.11, 0.67, 'route');
 
     /* brass speed regulator on the window pillar, back to back inside
        and outside, so it can be tapped from the seat or the platform */
@@ -3970,14 +4040,16 @@
         mats.push(lm);
       });
       speedLampMats.push(mats);
-      var glow = glowSprite(dial, 0, 0, 0.07, 0.42, 0.16, 0xffd9a0);
+      var glow = glowSprite(dial, 0, 0, 0.06, 0.34, 0.14, 0xffd9a0);
       speedGlows.push(glow);
       return dial;
     }
-    speedDial(0.98, 2.44, 1.335, -1);
-    speedDial(0.98, 2.44, 1.505, 1);
-    pickProxy(g, 0.52, 0.56, 0.34, 0.98, 2.44, 1.30, 'speed');
-    pickProxy(g, 0.52, 0.56, 0.34, 0.98, 2.44, 1.56, 'speed');
+    bx(g, 0.34, 0.34, 0.03, MAT.walnutDark, 0.98, 2.44, 1.362);
+    bx(g, 0.34, 0.34, 0.03, MAT.walnutDark, 0.98, 2.44, 1.458);
+    speedDial(0.98, 2.44, 1.342, -1);
+    speedDial(0.98, 2.44, 1.478, 1);
+    pickProxy(g, 0.46, 0.50, 0.26, 0.98, 2.44, 1.30, 'speed');
+    pickProxy(g, 0.46, 0.50, 0.26, 0.98, 2.44, 1.52, 'speed');
 
     /* conductor's exit pull on the same pillar, in the default view */
     var exitTex = canvasTex(256, 128, function (g2, w, h) {
@@ -3992,31 +4064,36 @@
     var exitPlaque = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.15),
       new THREE.MeshStandardMaterial({ map: exitTex, roughness: 0.5 }));
     exitPlaque.material.envMapIntensity = 0.35;
-    exitPlaque.position.set(-0.30, 2.66, 1.345);
+    exitPlaque.position.set(-0.30, 2.66, 1.328);
     exitPlaque.rotation.y = Math.PI;
     g.add(exitPlaque);
-    bx(g, 0.32, 0.17, 0.025, MAT.walnutDark, -0.30, 2.66, 1.362);
-    var pullCord = cyl(g, 0.006, 0.006, 0.16, MAT.cream, -0.30, 2.50, 1.325, 6);
+    bx(g, 0.32, 0.17, 0.025, MAT.walnutDark, -0.30, 2.66, 1.344);
+    [-0.42, -0.18].forEach(function (px) {
+      var post = cyl(g, 0.012, 0.012, 0.05, MAT.brassAged, px, 2.66, 1.372, 8);
+      post.rotation.x = Math.PI / 2;
+    });
+    var pullCord = cyl(g, 0.006, 0.006, 0.16, MAT.cream, -0.30, 2.50, 1.30, 6);
     pullCord.castShadow = false;
     var pullRing = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.011, 10, 24), MAT.brass);
-    pullRing.position.set(-0.30, 2.40, 1.325);
+    pullRing.position.set(-0.30, 2.40, 1.30);
     g.add(pullRing);
-    sph(g, 0.028, MAT.red, -0.30, 2.335, 1.325, 1, 1.5, 1).castShadow = false;
-    exitGlow = glowSprite(g, -0.30, 2.52, 1.26, 0.52, 0.20, 0xffd9a0);
-    pickProxy(g, 0.56, 0.72, 0.42, -0.30, 2.52, 1.28, 'exit');
+    sph(g, 0.028, MAT.red, -0.30, 2.335, 1.30, 1, 1.5, 1).castShadow = false;
+    exitGlow = glowSprite(g, -0.30, 2.52, 1.22, 0.44, 0.18, 0xffd9a0);
+    pickProxy(g, 0.50, 0.66, 0.34, -0.30, 2.52, 1.26, 'exit');
 
     /* the real side door at the front of Coach1: interior brass lever */
-    var doorRosette = cyl(g, 0.055, 0.055, 0.035, MAT.brass, 7.58, 2.02, 1.345, 18);
+    var doorRosette = cyl(g, 0.055, 0.055, 0.035, MAT.brass, 7.58, 2.02, 1.362, 18);
     doorRosette.rotation.x = Math.PI / 2;
-    var doorLever = bx(g, 0.30, 0.035, 0.035, MAT.brass, 7.42, 2.02, 1.325);
+    var doorLever = bx(g, 0.30, 0.035, 0.035, MAT.brass, 7.42, 2.02, 1.332);
     doorLever.rotation.z = 0.06;
-    sph(g, 0.034, MAT.brass, 7.27, 2.03, 1.325);
-    doorHandleGlow = glowSprite(g, 7.45, 2.02, 1.24, 0.55, 0.28, 0xffcf92);
+    sph(g, 0.034, MAT.brass, 7.27, 2.03, 1.332);
+    doorHandleGlow = glowSprite(g, 7.45, 2.02, 1.22, 0.46, 0.24, 0xffcf92);
     var doorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.17),
       new THREE.MeshStandardMaterial({ map: exitTex, roughness: 0.5 }));
-    doorPlaque.position.set(7.92, 1.92, 0.98);
+    doorPlaque.position.set(7.90, 1.92, 0.98);
     doorPlaque.rotation.y = -Math.PI / 2;
     g.add(doorPlaque);
+    bx(g, 0.025, 0.19, 0.36, MAT.walnutDark, 7.918, 1.92, 0.98);
     pickProxy(g, 0.85, 0.85, 0.55, 7.45, 2.05, 1.28, 'exit');
 
     /* route board on the gangway door's lower panel, clear of its
@@ -4048,10 +4125,10 @@
     var routeBoard = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.37),
       new THREE.MeshStandardMaterial({ map: routeTex, roughness: 0.55 }));
     routeBoard.material.envMapIntensity = 0.3;
-    routeBoard.position.set(7.895, 1.72, 0);
+    routeBoard.position.set(7.908, 1.72, 0);
     routeBoard.rotation.y = -Math.PI / 2;
     g.add(routeBoard);
-    bx(g, 0.035, 0.43, 0.80, MAT.walnutDark, 7.915, 1.72, 0);
+    bx(g, 0.035, 0.43, 0.80, MAT.walnutDark, 7.928, 1.72, 0);
     pickProxy(g, 0.55, 0.75, 1.05, 7.72, 1.72, 0, 'route');
 
     glowSprite(g, 24.45, 3.06, 0, 1.35, 0.38, 0xffd9a0);
@@ -4074,7 +4151,8 @@
   }
   var openingStation = diaryMonth;
   /* one shared station light for the whole line (constant light count) */
-  var stationLight = new THREE.PointLight(0xffb46b, 0, 34, 2);
+  var stationLight = new THREE.PointLight(0xffb46b, 0, 36, 2);
+  var stationWarm = new THREE.Color(0xffd9a0);
   stationLight.position.set(0.5, 3.7, 4.6);
   scene.add(stationLight);
   var stationQueue = [];
@@ -4095,7 +4173,14 @@
      the memento. Clicking a sign or choosing a station only moves it
      to the front of the queue; nothing builds synchronously on a tap. */
   function runStationBuilds() {
-    var budget = !trainReady ? 9 : 2.6;
+    /* never build dressing in the middle of a camera move: a chunk
+       landing mid-tween reads as the view switch freezing. The
+       stop target and a pending finale's December still build. */
+    if (camTween && stationQueue.length && stationQueue[0] !== stoppingFor &&
+        !(typeof FIN !== 'undefined' && FIN && FIN.pendingEntry && stationQueue[0] === 11)) {
+      return;
+    }
+    var budget = !trainReady ? 8 : 2.0;
     var started = performance.now();
     while (stationQueue.length) {
       var i = stationQueue[0];
@@ -4103,7 +4188,7 @@
       if (st.built) { stationQueue.shift(); st.queued = false; continue; }
       if (!st.gen) { st.gen = buildStationGen(i); st.building = true; }
       var dx = Math.abs(stationDx(i));
-      var slice = (!trainReady || dx < 85 || stoppingFor === i) ? Math.max(budget, 5) : budget;
+      var slice = (!trainReady || dx < 85 || stoppingFor === i) ? Math.max(budget, 3.5) : budget;
       var step = st.gen.next();
       if (step.value === 'core') {
         st.coreBuilt = true;
@@ -4166,7 +4251,9 @@
     });
     var pts = new THREE.Points(geo, mat);
     pts.frustumCulled = false;
+    pts.renderOrder = 6;
     parent.add(pts);
+    if (typeof reflectionHidden !== 'undefined') reflectionHidden.push(pts);
     return pts;
   }
 
@@ -4175,6 +4262,204 @@
      string lights, crates, a moored boat, rocks, a far island) and then
      gets its own cluster of recognisable objects, so no station is just
      a sign and a single memento. */
+
+  /* ---------- month atmosphere: one light particle system per station ----------
+     Jan snow, Feb plum petals + sprouts, Mar sakura, Apr rain streaks,
+     May fireflies in new green, Jun lotus + summer stars, Jul sea spray,
+     Aug sunflowers + cicada-gold motes, Sep autumn leaves, Oct osmanthus
+     and maple, Nov thin mist + late leaves, Dec frost snow + lanterns.
+     Counts stay phone-light and the system sits out the reflection pass. */
+  var MONTH_AIR = [
+    { mode: 'fall',  color: 0xeaf4ff, size: 0.11, opacity: 0.80, add: false, speed: 0.055 },
+    { mode: 'fall',  color: 0xf6c3d4, size: 0.10, opacity: 0.75, add: false, speed: 0.045 },
+    { mode: 'fall',  color: 0xf8cdd9, size: 0.12, opacity: 0.85, add: false, speed: 0.060 },
+    { mode: 'rain',  color: 0xbfe0f2, size: 0.10, opacity: 0.55, add: false, speed: 0.85 },
+    { mode: 'hover', color: 0xc8f29a, size: 0.13, opacity: 0.85, add: true,  speed: 0.5 },
+    { mode: 'hover', color: 0xd8e8ff, size: 0.11, opacity: 0.80, add: true,  speed: 0.35 },
+    { mode: 'spray', color: 0xbfe8f2, size: 0.12, opacity: 0.70, add: true,  speed: 0.16 },
+    { mode: 'hover', color: 0xffd98a, size: 0.12, opacity: 0.85, add: true,  speed: 0.65 },
+    { mode: 'fall',  color: 0xe8763c, size: 0.13, opacity: 0.85, add: false, speed: 0.070 },
+    { mode: 'fall',  color: 0xf2c14e, size: 0.09, opacity: 0.85, add: true,  speed: 0.050 },
+    { mode: 'fall',  color: 0xc98a4a, size: 0.12, opacity: 0.80, add: false, speed: 0.058 },
+    { mode: 'fall',  color: 0xf2f8ff, size: 0.10, opacity: 0.85, add: false, speed: 0.065 }
+  ];
+  function buildMonthAtmosphere(i, g, anim, deckY, drng) {
+    var cfg = MONTH_AIR[i];
+    var count = reduced ? 34 : (isMobile ? 74 : 112);
+    if (cfg.mode === 'mist') count = Math.round(count * 0.4);
+    var seeds = [];
+    for (var n = 0; n < count; n++) {
+      seeds.push([
+        -14 + drng() * 25,                 // x along the platform
+        deckY + 0.25 + drng() * 4.4,       // y
+        cfg.mode === 'spray' ? 1.1 + drng() * 2.2 : 2.8 + drng() * 5.6,
+        drng(),                            // phase
+        0.65 + drng() * 0.7                // speed factor
+      ]);
+    }
+    var obj;
+    if (cfg.mode === 'rain') {
+      var rgeo = new THREE.BufferGeometry();
+      rgeo.setAttribute('position',
+        new THREE.BufferAttribute(new Float32Array(count * 6), 3));
+      obj = new THREE.LineSegments(rgeo, new THREE.LineBasicMaterial({
+        color: cfg.color, transparent: true, opacity: cfg.opacity, depthWrite: false
+      }));
+    } else {
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position',
+        new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+      obj = new THREE.Points(geo, new THREE.PointsMaterial({
+        map: moonHaloTex, color: cfg.color, size: cfg.size,
+        transparent: true, opacity: cfg.opacity, depthWrite: false,
+        blending: cfg.add ? THREE.AdditiveBlending : THREE.NormalBlending,
+        sizeAttenuation: true
+      }));
+    }
+    obj.frustumCulled = false;
+    obj.renderOrder = 7;
+    g.add(obj);
+    if (typeof reflectionHidden !== 'undefined') reflectionHidden.push(obj);
+    anim.air = { obj: obj, seeds: seeds, cfg: cfg, deckY: deckY };
+
+    /* signature props the shared dressing does not already carry */
+    if (i === 1) {                    // plum branch + first sprouts
+      var plum = new THREE.Group(); plum.position.set(9.6, deckY, 6.9); g.add(plum);
+      cyl(plum, 0.30, 0.36, 0.5, std(0x36566e, 0.85), 0, 0.25, 0, 14);
+      var pb = cyl(plum, 0.035, 0.075, 2.5, std(0x3a2a20, 0.9), 0, 1.55, 0, 9);
+      pb.rotation.z = 0.28;
+      var pb2 = cyl(plum, 0.02, 0.04, 1.5, std(0x3a2a20, 0.9), -0.55, 2.15, 0.1, 8);
+      pb2.rotation.z = 0.85;
+      for (var bl = 0; bl < 30; bl++) {
+        var bt = drng();
+        sph(plum, 0.075 + drng() * 0.05, std(bl % 3 ? 0xf2a9c4 : 0xe86a8a, 0.9),
+          -0.35 + bt * 0.9 + (drng() - 0.5) * 0.7, 1.15 + bt * 1.9,
+          (drng() - 0.5) * 0.55).castShadow = false;
+      }
+      for (var spr = 0; spr < 9; spr++) {
+        var sprout = cyl(g, 0.005, 0.05, 0.30, std(0x7ab648, 0.9),
+          -11.9 + spr * 0.32, deckY + 0.72, 7.9 + (drng() - 0.5) * 0.2, 7);
+        sprout.castShadow = false;
+      }
+      glowSprite(plum, 0, 2.2, -0.4, 2.0, 0.20, 0xf2a9c4);
+    } else if (i === 5) {             // lotus on the water by the platform
+      for (var lo = 0; lo < 7; lo++) {
+        var lx = -10 + lo * 3.1 + drng() * 1.2, lz = 1.35 + (lo % 2) * 0.75;
+        var pad = cyl(g, 0.42 + drng() * 0.22, 0.42 + drng() * 0.22, 0.035,
+          std(0x2c7a4c, 0.85), lx, 0.10, lz, 18);
+        pad.castShadow = false;
+        if (lo % 2 === 0) {
+          for (var pet = 0; pet < 6; pet++) {
+            var pa = pet / 6 * Math.PI * 2;
+            sph(g, 0.11, std(0xf2a9c4, 0.85), lx + Math.cos(pa) * 0.13, 0.24,
+              lz + Math.sin(pa) * 0.13, 1, 1.25, 1).castShadow = false;
+          }
+          sph(g, 0.075, std(0xf2c14e, 0.8), lx, 0.28, lz).castShadow = false;
+          glowSprite(g, lx, 0.42, lz, 0.85, 0.22, 0xf2a9c4);
+        }
+      }
+    } else if (i === 6) {             // wave crests breaking at the pier edge
+      for (var wv = 0; wv < 8; wv++) {
+        var crest = new THREE.Mesh(
+          new THREE.TorusGeometry(0.55 + drng() * 0.3, 0.05, 8, 22, Math.PI),
+          new THREE.MeshStandardMaterial({
+            color: 0xd8f2f8, emissive: 0x6fb8d8, emissiveIntensity: 0.35, roughness: 0.6
+          }));
+        crest.position.set(-12.5 + wv * 3.0 + drng(), 0.10, 2.15 + (wv % 2) * 0.35);
+        crest.castShadow = false;
+        g.add(crest);
+      }
+    } else if (i === 7) {             // sunflowers along the back rail
+      for (var sf = 0; sf < 5; sf++) {
+        var fx = -10.5 + sf * 1.05, fh = 1.55 + drng() * 0.55;
+        cyl(g, 0.025, 0.035, fh, std(0x3d7a44, 0.9), fx, deckY + fh / 2, 7.85, 8)
+          .castShadow = false;
+        sph(g, 0.16, std(0x4d8a44, 0.95), fx + 0.16, deckY + fh * 0.55, 7.85, 1.4, 0.45, 0.7)
+          .castShadow = false;
+        var head = cyl(g, 0.21, 0.21, 0.07, std(0x5d3a1c, 0.9),
+          fx, deckY + fh + 0.18, 7.78, 18);
+        head.rotation.x = Math.PI / 2; head.castShadow = false;
+        for (var sp = 0; sp < 9; sp++) {
+          var sa = sp / 9 * Math.PI * 2;
+          sph(g, 0.095, std(0xf2c14e, 0.85),
+            fx + Math.cos(sa) * 0.27, deckY + fh + 0.18 + Math.sin(sa) * 0.27, 7.76,
+            1, 1, 0.45).castShadow = false;
+        }
+      }
+      glowSprite(g, -8.4, deckY + 2.0, 7.4, 2.6, 0.18, 0xffd98a);
+    } else if (i === 9) {             // osmanthus gold dusting the maple
+      for (var os = 0; os < 26; os++) {
+        sph(g, 0.05, std(0xf2c14e, 0.85),
+          -7.6 + (drng() - 0.5) * 2.2, deckY + 2.2 + drng() * 1.6,
+          5.8 + (drng() - 0.5) * 1.5).castShadow = false;
+      }
+    } else if (i === 10) {            // low mist banks over the deck
+      for (var mb = 0; mb < 5; mb++) {
+        var mist = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: moonHaloTex, color: 0xaec6dc, transparent: true, opacity: 0.13,
+          depthWrite: false
+        }));
+        mist.position.set(-11 + mb * 5.2, deckY + 0.55 + (mb % 2) * 0.35, 5.4);
+        mist.scale.set(6.5, 1.7, 1);
+        mist.renderOrder = 8;
+        g.add(mist);
+        if (typeof reflectionHidden !== 'undefined') reflectionHidden.push(mist);
+      }
+    } else if (i === 11) {            // warm lanterns under the canopy
+      for (var ln = 0; ln < 4; ln++) {
+        var lx2 = -9.5 + ln * 5.6;
+        cyl(g, 0.012, 0.012, 0.5, MAT.ironDark, lx2, 3.85, 5.75, 6).castShadow = false;
+        var lamp = sph(g, 0.21, new THREE.MeshStandardMaterial({
+          color: 0xffd9a0, emissive: 0xffa95e, emissiveIntensity: 1.7, roughness: 0.7
+        }), lx2, 3.48, 5.75, 1, 1.18, 1);
+        lamp.castShadow = false;
+        glowSprite(g, lx2, 3.48, 5.55, 1.5, 0.36, 0xffbe78);
+      }
+    }
+  }
+  function updateMonthAtmosphere(i, anim, dx) {
+    var air = anim && anim.air;
+    if (!air) return;
+    var fade = Math.max(0, Math.min(1, (125 - Math.abs(dx)) / 55));
+    air.obj.visible = fade > 0.02;
+    if (!air.obj.visible) return;
+    var cfg = air.cfg, pos = air.obj.geometry.attributes.position;
+    var top = air.deckY + 4.9, bottom = air.deckY + 0.15;
+    var pulse = cfg.mode === 'hover'
+      ? 0.72 + 0.28 * Math.sin(elapsed * 2.1 + i * 1.7) : 1;
+    air.obj.material.opacity = cfg.opacity * fade * pulse;
+    for (var n = 0; n < air.seeds.length; n++) {
+      var sd = air.seeds[n], ph = sd[3], sf = sd[4];
+      var x, y, z;
+      if (cfg.mode === 'rain') {
+        var rf = (elapsed * cfg.speed * sf + ph) % 1;
+        x = sd[0] + rf * 0.55; y = top - rf * (top - bottom); z = sd[2];
+        pos.setXYZ(n * 2, x, y, z);
+        pos.setXYZ(n * 2 + 1, x - 0.045, y + 0.34, z);
+        continue;
+      } else if (cfg.mode === 'fall') {
+        var ff = (elapsed * cfg.speed * sf + ph) % 1;
+        x = sd[0] + Math.sin(elapsed * 0.9 + ph * 43) * 0.55 - ff * 1.6;
+        y = top - ff * (top - bottom);
+        z = sd[2] + Math.cos(elapsed * 0.7 + ph * 31) * 0.35;
+      } else if (cfg.mode === 'spray') {
+        var wf = (elapsed * cfg.speed * sf + ph) % 1;
+        x = sd[0] + wf * 3.2;
+        y = 0.18 + Math.sin(wf * Math.PI) * (0.55 + sf * 0.5);
+        z = sd[2] + Math.sin(elapsed * 1.3 + ph * 39) * 0.22;
+      } else if (cfg.mode === 'mist') {
+        x = -15 + ((sd[0] + 15 + elapsed * cfg.speed * sf * 12) % 27);
+        y = air.deckY + 0.45 + ph * 1.1 + Math.sin(elapsed * 0.24 + ph * 20) * 0.12;
+        z = sd[2];
+      } else { /* hover: fireflies, summer stars, cicada gold */
+        x = sd[0] + Math.sin(elapsed * 0.55 * sf + ph * 47) * 0.85;
+        y = sd[1] + Math.sin(elapsed * 0.9 * sf + ph * 29) * 0.38;
+        z = sd[2] + Math.cos(elapsed * 0.45 * sf + ph * 37) * 0.55;
+      }
+      pos.setXYZ(n, x, y, z);
+    }
+    pos.needsUpdate = true;
+  }
   var MONTH_ACCENT = [0xb3273a, 0xe88bb0, 0xf2a9c4, 0xe9b93c, 0x7ab648, 0x9db8e8,
     0x3fd68f, 0xffa95e, 0xc98a4a, 0xc7512c, 0xa52333, 0x2c8a5a];
   function* dressStation(i, g, anim, snowy) {
@@ -4185,7 +4470,7 @@
     /* timetable board */
     var ttTex = canvasTex(384, 512, function (g2, w, h) {
       g2.fillStyle = '#f2e8d2'; g2.fillRect(0, 0, w, h);
-      g2.fillStyle = '#173d33'; g2.fillRect(0, 0, w, 92);
+      g2.fillStyle = MONTH_ACCENT_CSS[i]; g2.fillRect(0, 0, w, 92);
       g2.fillStyle = '#f4ead2'; g2.textAlign = 'center';
       g2.font = '600 52px ' + KAI;
       g2.fillText(MONTHS[i].n + ' · ' + MONTHS[i].name, w / 2, 64);
@@ -4206,7 +4491,7 @@
     bx(g, 0.98, 1.30, 0.07, MAT.walnutDark, -5.6, deckY + 1.72, 7.55);
     var tt = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.18),
       new THREE.MeshStandardMaterial({ map: ttTex, roughness: 0.7 }));
-    tt.position.set(-5.6, deckY + 1.72, 7.51); tt.rotation.y = Math.PI;
+    tt.position.set(-5.6, deckY + 1.72, 7.485); tt.rotation.y = Math.PI;
     g.add(tt);
     glowSprite(g, -5.6, deckY + 1.85, 7.25, 1.5, 0.16, 0xffd9a0);
 
@@ -4233,7 +4518,7 @@
       new THREE.MeshStandardMaterial({
         map: vmTex, roughness: 0.4, emissive: 0xffffff, emissiveMap: vmTex, emissiveIntensity: 0.38
       }));
-    vm.position.set(8.7, deckY + 0.98, 7.28); vm.rotation.y = Math.PI;
+    vm.position.set(8.7, deckY + 0.98, 7.255); vm.rotation.y = Math.PI;
     g.add(vm);
     glowSprite(g, 8.7, deckY + 1.15, 6.95, 1.9, 0.22, 0xffc9a0);
 
@@ -4699,6 +4984,8 @@
       sph(g, 0.34, std(0x7ab8d8, 0.55), 8.2, deckY + 0.95, 6.4);
       sph(g, 0.20, std(0x7ab648, 0.8), 8.05, deckY + 1.05, 6.18, 1, 0.8, 0.6).castShadow = false;
       cyl(g, 0.05, 0.16, 0.55, MAT.brassAged, 8.2, deckY + 0.42, 6.4, 12);
+      tree(-11.8, 6.9, 0xc7512c, false);
+      tree(9.7, 7.0, 0xe08a3c, false);
       bx(g, 0.85, 0.6, 0.3, std(0x5d3a20, 0.62), -4.9, deckY + 0.30, 6.9).rotation.y = 0.3;
       bx(g, 0.7, 0.48, 0.26, std(0x7a4b2a, 0.62), -4.85, deckY + 0.84, 6.9).rotation.y = 0.12;
     } else if (i === 9) {             // maple tree + pumpkins + leaf pile
@@ -4781,6 +5068,8 @@
       });
       tree(9.7, 7.0, 0x2c5a44, true);
     }
+    yield;
+    buildMonthAtmosphere(i, g, anim, deckY, drng);
   }
 
   function* buildStationGen(i) {
@@ -4822,8 +5111,8 @@
     var roofUnder = bx(g, 25, 0.05, 3.0, std(0x46586c, 0.85), -2.5, 4.33, 7.05);
     roofUnder.rotation.x = 0.10;
     bx(g, 25, 0.30, 0.09, MAT.greenPaint, -2.5, 4.18, 5.52);
-    bx(g, 25, 0.045, 0.05, std(0xb9c9dc, 0.32, 0.85,
-      { emissive: 0x5a708c, emissiveIntensity: 0.35 }), -2.5, 4.02, 5.50).castShadow = false;
+    bx(g, 25, 0.07, 0.05, std(MONTH_ACCENT[i], 0.5, 0.2,
+      { emissive: MONTH_ACCENT[i], emissiveIntensity: 0.55 }), -2.5, 4.02, 5.50).castShadow = false;
     if (snowy) {
       var roofSnow = bx(g, 25, 0.09, 3.0, MAT.snow, -2.5, 4.56, 7.05);
       roofSnow.rotation.x = 0.10; roofSnow.castShadow = false;
@@ -4831,22 +5120,37 @@
     yield;
     /* enamel sign, readable from the seat and from outside */
     var signTex = signTexture(i);
-    var signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.42 });
+    var signMat = new THREE.MeshStandardMaterial({
+      map: signTex, roughness: 0.42,
+      emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.42
+    });
     signMat.envMapIntensity = 0.5;
     var sign = new THREE.Group();
-    sign.position.set(1.35, 2.86, 6.9);
+    sign.position.set(1.35, 3.02, 6.9);
     g.add(sign);
-    bx(sign, 3.65, 1.10, 0.10, MAT.greenPaint, 0, 0, 0);
-    var faceA = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.98), signMat);
+    bx(sign, 4.85, 1.42, 0.10, MAT.greenPaint, 0, 0, 0);
+    var faceA = new THREE.Mesh(new THREE.PlaneGeometry(4.68, 1.28), signMat);
     faceA.position.z = -0.075; faceA.rotation.y = Math.PI;
     sign.add(faceA);
-    var faceB = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.98), signMat);
+    var faceB = new THREE.Mesh(new THREE.PlaneGeometry(4.68, 1.28), signMat);
     faceB.position.z = 0.075;
     sign.add(faceB);
-    cyl(sign, 0.045, 0.045, 1.5, MAT.ironDark, -1.75, -1.32, 0, 10);
-    cyl(sign, 0.045, 0.045, 1.5, MAT.ironDark, 1.75, -1.32, 0, 10);
-    glowSprite(sign, 0, 0.1, -0.5, 3.4, 0.13, 0xffd9a0);
-    pickProxy(g, 4.4, 2.0, 1.6, 1.35, 2.86, 6.9, 'sign', i);
+    var signTrimMat = new THREE.MeshStandardMaterial({
+      color: MONTH_ACCENT[i], emissive: MONTH_ACCENT[i], emissiveIntensity: 0.85, roughness: 0.5
+    });
+    bx(sign, 4.92, 0.07, 0.13, signTrimMat, 0, 0.75, 0).castShadow = false;
+    bx(sign, 4.92, 0.07, 0.13, signTrimMat, 0, -0.75, 0).castShadow = false;
+    [-2.62, 2.62].forEach(function (lx) {
+      var signLamp = sph(sign, 0.11, new THREE.MeshStandardMaterial({
+        color: 0xffe2b0, emissive: MONTH_ACCENT[i], emissiveIntensity: 1.9, roughness: 0.4
+      }), lx, 0.55, -0.12);
+      signLamp.castShadow = false;
+      glowSprite(sign, lx, 0.55, -0.28, 1.15, 0.34, MONTH_ACCENT[i]);
+    });
+    cyl(sign, 0.05, 0.05, 1.7, MAT.ironDark, -2.25, -1.55, 0, 10);
+    cyl(sign, 0.05, 0.05, 1.7, MAT.ironDark, 2.25, -1.55, 0, 10);
+    glowSprite(sign, 0, 0.1, -0.55, 4.6, 0.15, MONTH_ACCENT[i]);
+    pickProxy(g, 5.6, 2.3, 1.6, 1.35, 3.02, 6.9, 'sign', i);
     /* 前往零点 plaque under the sign: the finale entry, in the
        scene at every station, tappable from seat or platform */
     if (!window.__finPlaqueTex) {
@@ -4914,7 +5218,9 @@
         blending: THREE.AdditiveBlending, depthWrite: false
       }));
     warmPool.rotation.x = -Math.PI / 2;
-    warmPool.position.set(6.44, (snowy ? 0.805 : 0.735), 2.95);
+    warmPool.renderOrder = 2;
+    if (typeof reflectionHidden !== 'undefined') reflectionHidden.push(warmPool);
+    warmPool.position.set(6.44, (snowy ? 0.845 : 0.775), 2.95);
     warmPool.scale.set(1.55, 0.68, 1);
     g.add(warmPool);
     yield;
@@ -5248,10 +5554,13 @@
   function defaultYaw() { return viewW() / viewH() < 0.85 ? 0.34 : 0.42; }
   function defaultPitch() { return viewW() / viewH() < 0.85 ? -0.38 : -0.34; }
   function seatEye() {
+    /* centred in the bay on the aisle edge: the old eye sat against
+       the left seat shell, so looking along the coach put the
+       partition inside the near plane and filled the frame */
     var portrait = viewW() / viewH() < 0.85;
     return portrait
-      ? new THREE.Vector3(SEAT_X - 0.72, TRAIN_Y + 2.60, -0.55)
-      : new THREE.Vector3(SEAT_X - 0.64, TRAIN_Y + 2.62, -0.45);
+      ? new THREE.Vector3(SEAT_X - 0.30, TRAIN_Y + 2.60, -0.42)
+      : new THREE.Vector3(SEAT_X - 0.16, TRAIN_Y + 2.62, -0.34);
   }
   function seatFov() { return viewW() / viewH() < 0.85 ? 72 : 55; }
   function seatLookTarget() {
@@ -5274,13 +5583,14 @@
     eye.addScaledVector(dir, lean);
     camera.position.copy(eye);
     camera.lookAt(eye.clone().add(dir));
-    if (Math.abs(camera.fov - seatFov()) > 0.1) {
+    if (Math.abs(camera.fov - seatFov()) > 0.1 || camera.near !== 0.06) {
       camera.fov = seatFov();
+      camera.near = 0.06;   // desk props sit ~0.9 away; never clip them
       camera.updateProjectionMatrix();
     }
   }
-  function enterCabin(instant) {
-    if (mode !== 'outside') return;
+  function enterCabin(instant, onDone) {
+    if (mode !== 'outside') { if (onDone) onDone(); return; }
     guideLearn('enter');
     userMoved = true;
     lastInteract = elapsed;
@@ -5289,19 +5599,25 @@
       lookYaw = defaultYaw(); lookPitch = defaultPitch(); lean = 0;
       controls.enabled = false;
       applySeatCamera(elapsed);
+      if (onDone) onDone();
       return;
     }
     mode = 'transit';
     var eye = seatEye();
+    /* in through the middle of the lit window (frame x -0.15..0.83,
+       glass y 2.32..3.28 world), clearing the lamp shade, diary and
+       tickets on the desk below the sill line */
     var via = [
-      new THREE.Vector3(SEAT_X - 0.9, TRAIN_Y + 2.55, 4.6),
-      new THREE.Vector3(SEAT_X - 0.25, TRAIN_Y + 2.58, 2.45),
-      new THREE.Vector3(SEAT_X - 0.35, TRAIN_Y + 2.58, 1.55)
+      new THREE.Vector3(SEAT_X, TRAIN_Y + 2.42, 4.6),
+      new THREE.Vector3(SEAT_X, TRAIN_Y + 2.44, 2.30),
+      new THREE.Vector3(SEAT_X, TRAIN_Y + 2.46, 1.58),
+      new THREE.Vector3(SEAT_X - 0.08, TRAIN_Y + 2.58, 0.55)
     ];
     tweenCameraTo(eye, seatLookTarget(), seatFov(), reduced ? 0.6 : 2.4, via, function () {
       mode = 'inside';
       lookYaw = defaultYaw(); lookPitch = defaultPitch(); lean = 0;
       controls.enabled = false;
+      if (onDone) onDone();
     });
   }
   function exitCabin() {
@@ -5311,10 +5627,11 @@
     mode = 'transit';
     var pose = heroPose();
     var via = [
-      new THREE.Vector3(3.4, TRAIN_Y + 2.60, -0.10),
-      new THREE.Vector3(7.15, TRAIN_Y + 2.55, 0.85),
-      new THREE.Vector3(7.45, TRAIN_Y + 2.35, 3.6),
-      new THREE.Vector3(2.5, 2.45, 5.6)
+      new THREE.Vector3(2.6, TRAIN_Y + 2.58, -0.18),
+      new THREE.Vector3(6.9, TRAIN_Y + 2.56, -0.12),
+      new THREE.Vector3(7.78, TRAIN_Y + 2.48, 0.72),
+      new THREE.Vector3(7.78, TRAIN_Y + 2.42, 2.60),
+      new THREE.Vector3(4.2, 2.55, 5.4)
     ];
     tweenCameraTo(pose.pos, pose.tgt, pose.fov, reduced ? 0.6 : 3.0, via, function () {
       mode = 'outside';
@@ -5610,9 +5927,9 @@
         (first.action === 'route' || first.action === 'diary' ||
          first.action === 'ticket')) {
       var cores = {
-        route: [SEAT_X - 0.24, TRAIN_Y + 1.955, 0.60, 0.27, 0.21, 0.16],
-        diary: [SEAT_X + 0.21, TRAIN_Y + 2.08, 1.02, 0.50, 0.26, 0.34],
-        ticket: [SEAT_X + 0.08, TRAIN_Y + 2.115, 1.30, 0.58, 0.28, 0.14]
+        route: [0.15, TRAIN_Y + 1.94, 0.67, 0.25, 0.19, 0.15],
+        diary: [0.50, TRAIN_Y + 2.06, 0.94, 0.46, 0.24, 0.30],
+        ticket: [0.50, TRAIN_Y + 2.06, 1.295, 0.48, 0.24, 0.13]
       };
       var core = cores[first.action];
       var coreBox = new THREE.Box3(
@@ -5706,10 +6023,14 @@
     /* one shared station light, always in the scene: its intensity
        fades with distance instead of toggling visibility, so no
        shader program is ever recompiled when a station arrives */
-    if (lightStation >= 0 && stations[lightStation].group) {
+    if (typeof FIN !== 'undefined' && (FIN.phase === 'lever' || FIN.phase === 'run')) {
+      /* stationLight is the finale gold sweep right now */
+    } else if (lightStation >= 0 && stations[lightStation].group) {
       var ldx = stationDx(lightStation);
       stationLight.position.set(stationWorldX(lightStation) + 0.5, 3.7, 4.6);
-      stationLight.intensity = 7 * Math.max(0, 1 - Math.abs(ldx) / 95);
+      stationLight.color.setHex(MONTH_ACCENT[lightStation])
+        .lerp(stationWarm, 0.45);
+      stationLight.intensity = 8.5 * Math.max(0, 1 - Math.abs(ldx) / 95);
     } else {
       stationLight.intensity = 0;
     }
@@ -5772,6 +6093,7 @@
   function animateStation(i, dx, dt) {
     var anim = stations[i].anim;
     if (!anim) return;
+    updateMonthAtmosphere(i, anim, dx);
     var passWind = Math.exp(-Math.pow(dx / 26, 2)) * Math.min(1.6, speedNow / CRUISE);
     if (anim.chime) {
       var swing = 0.05 + passWind * 0.30;
@@ -5904,7 +6226,15 @@
      ============================================================ */
   var FIN = {
     phase: 'idle',        // idle | lever | run | done
-    built: false,
+    built: false,         // every finale chunk built + warmed
+    essential: false,     // lever/doors/gate ready: safe to start
+    building: false,
+    buildQueue: [],
+    pendingEntry: false,  // a 前往零点 tap waiting on load/camera
+    pendingSince: 0,
+    entryBeatAt: 0,
+    entryBoarding: false,
+    shaftOn: false,
     t: 0,
     travelStart: 0,
     taken: false,         // ticket taken out of the December diary page
@@ -6037,7 +6367,7 @@
     var lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 2400 + 2600 * (vel || 0.45); lp.Q.value = 0.4;
     g.connect(lp); lp.connect(FIN.audio.musicBus); lp.connect(FIN.audio.reverbSend);
-    [[1, 1, 'triangle'], [2, 0.42, 'sine'], [3.01, 0.13, 'sine'], [0.5, 0.30, 'sine']]
+    [[1, 1, 'triangle'], [2, 0.30, 'sine'], [3.01, 0.07, 'sine']]
       .forEach(function (h) {
         var o = ctx.createOscillator();
         o.type = h[2]; o.frequency.value = f * h[0];
@@ -6050,24 +6380,21 @@
     if (!FIN.audio) return;
     var ctx = FIN.audio.ctx;
     var lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = bright ? 1500 : 820; lp.Q.value = 0.3;
+    lp.type = 'lowpass'; lp.frequency.value = bright ? 1050 : 680; lp.Q.value = 0.3;
     var g = ctx.createGain();
-    var peak = 0.052 * (level || 1);
+    var peak = 0.036 * (level || 1);
     g.gain.setValueAtTime(0.0001, at);
     g.gain.exponentialRampToValueAtTime(peak, at + Math.min(1.6, dur * 0.4));
     g.gain.setValueAtTime(peak, at + Math.max(0.1, dur - 1.4));
     g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.6);
     lp.connect(g); g.connect(FIN.audio.musicBus); g.connect(FIN.audio.reverbSend);
-    chord.p.forEach(function (midi) {
-      [-5, 5].forEach(function (cents) {
-        var o = ctx.createOscillator();
-        o.type = 'sawtooth';
-        o.frequency.value = sndFreq(midi);
-        o.detune.value = cents;
-        var og = ctx.createGain(); og.gain.value = 0.16;
-        o.connect(og); og.connect(lp);
-        o.start(at); o.stop(at + dur + 0.8);
-      });
+    chord.p.slice(0, 3).forEach(function (midi) {
+      var o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = sndFreq(midi);
+      var og = ctx.createGain(); og.gain.value = 0.22;
+      o.connect(og); og.connect(lp);
+      o.start(at); o.stop(at + dur + 0.8);
     });
   }
   function sndBass(midi, at, dur, level) {
@@ -6094,12 +6421,7 @@
     sndPad(chord, at, SND_BAR + 1.7, 0.92, false);
     sndBass(chord.b, at, SND_BAR * 0.92, 0.9);
     bar.mel.forEach(function (n) { sndPiano(n[1], at + n[0], n[2], 3.4); });
-    if (variation) {
-      /* second time round, a quiet arpeggio threads the pad */
-      chord.p.forEach(function (midi, i) {
-        sndPiano(midi + 12, at + 0.45 + i * 0.9, 0.16, 2.6);
-      });
-    }
+    /* no arpeggio layer: one melody line over pad and bass */
   }
   /* the finale score, seconds from the lever falling; the coda
      (45s on) is the extended tail the morning is left ringing in */
@@ -6108,43 +6430,44 @@
     function pad(t, dur, c, lvl, bright) { ev.push({ t: t, k: 'pad', dur: dur, c: c, lvl: lvl, bright: bright }); }
     function piano(t, midi, vel, dur) { ev.push({ t: t, k: 'piano', midi: midi, vel: vel, dur: dur || 3.6 }); }
     function bass(t, midi, dur, lvl) { ev.push({ t: t, k: 'bass', midi: midi, dur: dur, lvl: lvl || 1 }); }
+    /* Sparse by design: one piano melody over a soft pad and a
+       single bass note per harmony. Nothing competes with the
+       countdown ticks or the fireworks. */
     /* 0-8 leaving December */
-    pad(0, 4.6, 'C', 0.85); bass(0, 48, 3.4, 0.9);
-    piano(0.25, 76, .48); piano(1.5, 79, .40); piano(2.7, 76, .42);
-    pad(4, 4.6, 'Am', 0.9); bass(4, 45, 3.4, 0.9);
-    piano(4.4, 72, .42); piano(5.6, 71, .36); piano(6.8, 72, .40);
-    /* 8-18 the last ten seconds, rising under the countdown */
-    pad(8, 5.4, 'F', 0.95); bass(8, 41, 4.2, 0.95);
-    piano(8, 72, .40); piano(10, 74, .42); piano(12, 76, .46);
-    pad(13, 5.4, 'Am', 1.05, true); bass(13, 45, 4.2, 1);
-    piano(14, 79, .50); piano(16, 81, .52); piano(17.4, 79, .34);
-    /* 18-26 midnight */
-    pad(18, 6.2, 'C9', 1.25, true); bass(18, 48, 5.2, 1.15);
-    [72, 76, 79, 84].forEach(function (m, i) { piano(18 + i * 0.18, m, .55 - i * 0.05, 4.2); });
-    piano(19.4, 79, .52); piano(20.6, 76, .46); piano(21.8, 74, .40);
-    pad(22.4, 5.2, 'F', 1.1, true); bass(22.4, 41, 4.4, 1);
-    piano(22.8, 77, .50); piano(24, 76, .44); piano(25.2, 74, .40);
+    pad(0, 4.6, 'C', 0.62); bass(0, 48, 3.4, 0.7);
+    piano(0.25, 76, .50); piano(2.7, 72, .40);
+    pad(4, 4.6, 'Am', 0.66); bass(4, 45, 3.4, 0.7);
+    piano(4.4, 76, .46); piano(6.8, 71, .36);
+    /* 8-18 the last ten seconds: melody steps up, ticks stay clear */
+    pad(8, 5.4, 'F', 0.70); bass(8, 41, 4.2, 0.75);
+    piano(8, 72, .42); piano(12, 76, .46);
+    pad(13, 5.4, 'Am', 0.76); bass(13, 45, 4.2, 0.8);
+    piano(14, 79, .50); piano(17.2, 76, .36);
+    /* 18-26 midnight: one high bell-like note, then the tune */
+    pad(18, 6.2, 'C9', 0.88); bass(18, 48, 5.2, 0.9);
+    piano(18, 84, .52, 5.0); piano(20.2, 79, .48); piano(21.8, 76, .42);
+    pad(22.4, 5.2, 'F', 0.80); bass(22.4, 41, 4.4, 0.8);
+    piano(23.2, 77, .46); piano(25.2, 74, .38);
     /* 26-45 back to the window seat, dawn */
-    pad(26.4, 5.6, 'C', 1.0); bass(26.4, 48, 4.6, 0.95);
-    piano(26.8, 76, .48); piano(28.4, 79, .44); piano(30, 76, .40);
-    pad(31.4, 5.6, 'Am', 0.95); bass(31.4, 45, 4.6, 0.9);
-    piano(31.8, 72, .44); piano(33.4, 71, .38); piano(35, 72, .40);
-    pad(36.4, 5.2, 'F', 0.95); bass(36.4, 41, 4.4, 0.9);
-    piano(36.8, 69, .44); piano(38.4, 72, .42); piano(39.8, 77, .46);
-    pad(41, 5.4, 'C9', 0.95); bass(41, 48, 4.6, 0.9);
-    piano(41.4, 76, .46); piano(43, 74, .38); piano(44.4, 72, .40, 4.6);
+    pad(26.4, 5.6, 'C', 0.74); bass(26.4, 48, 4.6, 0.75);
+    piano(26.8, 76, .46); piano(29.6, 79, .42);
+    pad(31.4, 5.6, 'Am', 0.70); bass(31.4, 45, 4.6, 0.7);
+    piano(31.8, 72, .42); piano(34.6, 71, .36);
+    pad(36.4, 5.2, 'F', 0.70); bass(36.4, 41, 4.4, 0.7);
+    piano(36.8, 69, .42); piano(39.8, 77, .44);
+    pad(41, 5.4, 'C9', 0.72); bass(41, 48, 4.6, 0.7);
+    piano(41.4, 76, .44); piano(44.4, 72, .38, 4.6);
     /* 45-74 coda: the motif once more, slower, then let it ring */
-    pad(46, 6.4, 'Am', 0.9); bass(46, 45, 5.4, 0.85);
-    piano(46.4, 76, .46, 4.4); piano(48.4, 72, .38, 4.2); piano(50.2, 71, .34, 4.2);
-    pad(52, 6.4, 'F', 0.9); bass(52, 41, 5.4, 0.85);
-    piano(52.4, 69, .42, 4.4); piano(54.2, 72, .40, 4.2); piano(56, 77, .44, 4.4);
-    pad(58, 6.4, 'C', 0.9); bass(58, 48, 5.4, 0.85);
-    piano(58.4, 79, .44, 4.6); piano(60.4, 76, .38, 4.4); piano(62.2, 74, .34, 4.4);
-    pad(64, 6.2, 'Dm', 0.85); bass(64, 38, 5.2, 0.8);
-    piano(64.4, 77, .40, 4.6); piano(66.4, 76, .36, 4.6);
-    pad(68, 9.5, 'C9', 0.95); bass(68, 48, 8.5, 0.9);
-    [72, 76, 79].forEach(function (m, i) { piano(68 + i * 0.55, m, .42 - i * 0.05, 6.5); });
-    piano(71.5, 76, .36, 7.5);
+    pad(46, 6.4, 'Am', 0.66); bass(46, 45, 5.4, 0.65);
+    piano(46.4, 76, .44, 4.4); piano(50.2, 71, .34, 4.2);
+    pad(52, 6.4, 'F', 0.66); bass(52, 41, 5.4, 0.65);
+    piano(52.4, 69, .40, 4.4); piano(56, 77, .42, 4.4);
+    pad(58, 6.4, 'C', 0.66); bass(58, 48, 5.4, 0.65);
+    piano(58.4, 79, .42, 4.6); piano(62.2, 74, .34, 4.4);
+    pad(64, 6.2, 'Dm', 0.62); bass(64, 38, 5.2, 0.6);
+    piano(64.4, 77, .38, 4.6);
+    pad(68, 9.5, 'C9', 0.72); bass(68, 48, 8.5, 0.7);
+    piano(68, 79, .44, 6.5); piano(71.5, 76, .34, 7.5);
     ev.sort(function (a, b) { return a.t - b.t; });
     return ev;
   })();
@@ -6238,9 +6561,9 @@
         }
       }
       verb.buffer = ir;
-      var verbGain = ctx.createGain(); verbGain.gain.value = 0.34;
+      var verbGain = ctx.createGain(); verbGain.gain.value = 0.22;
       verb.connect(verbGain); verbGain.connect(musicBus);
-      var reverbSend = ctx.createGain(); reverbSend.gain.value = 0.55;
+      var reverbSend = ctx.createGain(); reverbSend.gain.value = 0.36;
       reverbSend.connect(verb);
       var sfxBus = ctx.createGain(); sfxBus.gain.value = 1;
       sfxBus.connect(master);
@@ -6329,7 +6652,8 @@
       SND.jointPhase += v * dt / 3.6;
       if (SND.jointPhase >= 1) {
         SND.jointPhase -= Math.floor(SND.jointPhase);
-        var cg = 0.020 + 0.088 * Math.min(1, v / 7);
+        var railDuck = SND.mode === 'finale' ? 0.42 : 1;
+    var cg = (0.020 + 0.088 * Math.min(1, v / 7)) * railDuck;
         var gap = Math.max(0.07, Math.min(0.24, 0.85 / v));
         SND.panFlip = -SND.panFlip;
         sndClick(cg, 1650 + Math.random() * 500, 0.22 * SND.panFlip, 0);
@@ -6345,7 +6669,7 @@
         SND.chuffPhase -= Math.floor(SND.chuffPhase);
         var pull = FIN.phase === 'run' && FIN.t < 9 ? 1.5 : 1;
         var effort = Math.min(1, 0.35 + Math.max(0, accel) * 0.9) * pull;
-        finSndChuff(Math.min(1, v / 9) * effort);
+        finSndChuff(Math.min(1, v / 9) * effort * (SND.mode === 'finale' ? 0.45 : 1));
       }
     }
     SND.gainTimer -= dt;
@@ -6354,8 +6678,9 @@
     var ctx = FIN.audio.ctx, now = ctx.currentTime;
     var sf = Math.min(1, v / 8);
     var stopped = v < 0.08;
-    FIN.audio.rumble.gain.setTargetAtTime(stopped ? 0.004 : 0.012 + 0.085 * sf, now, 0.25);
-    FIN.audio.hiss.gain.setTargetAtTime(stopped ? 0.0015 : 0.004 + 0.030 * sf, now, 0.25);
+    var bedDuck = SND.mode === 'finale' ? 0.5 : 1;
+    FIN.audio.rumble.gain.setTargetAtTime((stopped ? 0.004 : 0.012 + 0.085 * sf) * bedDuck, now, 0.25);
+    FIN.audio.hiss.gain.setTargetAtTime((stopped ? 0.0015 : 0.004 + 0.030 * sf) * bedDuck, now, 0.25);
     var muffled = (typeof mode !== 'undefined' && mode === 'inside');
     if (muffled !== SND.muffled) {
       SND.muffled = muffled;
@@ -6364,9 +6689,7 @@
     /* music breathes with the scene: fuller at midnight, calm at rest */
     var duck = 0.88;
     if (SND.mode === 'finale') {
-      duck = FIN.phase === 'run'
-        ? (FIN.t >= 17.5 && FIN.t < 27 ? 1.0 : 0.93)
-        : 0.82;   // coda, after the seat is handed back
+      duck = FIN.phase === 'run' ? 0.94 : 0.84;   // even level, coda calmer
     } else if (stopped) {
       duck = 0.82;
     }
@@ -6401,8 +6724,8 @@
     osc.start(t0); osc.stop(t0 + dur + 0.05);
   }
   function finSndTick(last) {
-    finNoise(0.05, 'bandpass', last ? 2600 : 1900, last ? 0.20 : 0.11);
-    finTone(last ? 1560 : 1180, 0.07, 0.045, 'triangle');
+    finNoise(0.05, 'bandpass', last ? 2600 : 1900, last ? 0.11 : 0.06);
+    finTone(last ? 1560 : 1180, 0.07, 0.026, 'triangle');
   }
   function finSndClunk() {
     finNoise(0.16, 'lowpass', 420, 0.5);
@@ -6440,27 +6763,24 @@
     filter.frequency.exponentialRampToValueAtTime(2600, t0 + 0.8);
     var g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(0.020 * (strength || 1), t0 + 0.55);
+    g.gain.exponentialRampToValueAtTime(0.009 * (strength || 1), t0 + 0.55);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
     src.connect(filter); filter.connect(g); g.connect(FIN.audio.sfxBus);
     src.start(t0); src.stop(t0 + 1.0);
   }
   function finSndBoom(delay, strength) {
     var s = strength || 1, d = delay || 0;
-    finNoise(1.2, 'lowpass', 230, 0.30 * s, d);
-    finTone(72, 1.1, 0.20 * s, 'sine', d, 41);
-    finNoise(0.7, 'highpass', 3200, 0.016 * s, d + 0.22);
-    /* the crackle that rains down after the burst */
-    for (var i = 0; i < 9; i++) {
-      finNoise(0.05, 'bandpass', 2400 + Math.random() * 2200,
-        (0.010 + Math.random() * 0.016) * s, d + 0.35 + Math.random() * 1.15);
+    finNoise(1.1, 'lowpass', 210, 0.15 * s, d);
+    finTone(72, 1.0, 0.10 * s, 'sine', d, 41);
+    /* a whisper of crackle, well under the melody */
+    for (var i = 0; i < 3; i++) {
+      finNoise(0.05, 'bandpass', 2400 + Math.random() * 1800,
+        (0.004 + Math.random() * 0.006) * s, d + 0.4 + Math.random() * 1.0);
     }
   }
   function finSndMidnight() {
-    [261.6, 329.6, 392.0, 493.9].forEach(function (f, i) {
-      finTone(f, 4.2, 0.020, 'sine', i * 0.14);
-    });
-    finTone(1046.5, 2.6, 0.015, 'sine', 0.1);
+    finTone(523.3, 3.6, 0.016, 'sine', 0);
+    finTone(784.0, 3.0, 0.010, 'sine', 0.18);
   }
   function finSndStamp() {
     finNoise(0.10, 'lowpass', 700, 0.42);
@@ -6604,12 +6924,19 @@
   var finFireworks = [];
 
   function finNumeralTexture(label) {
-    return canvasTex(256, 256, function (g, w, h) {
+    var wide = label.length > 2;   /* 00:00 needs a wide canvas or it crops */
+    return canvasTex(wide ? 768 : 256, 256, function (g, w, h) {
       g.clearRect(0, 0, w, h);
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.shadowColor = 'rgba(255,190,90,.95)'; g.shadowBlur = 34;
+      var px = wide ? 168 : 168;
+      g.font = '600 ' + px + 'px Georgia, serif';
+      var maxW = w - 150;          /* padding for the glow, both sides */
+      while (g.measureText(label).width > maxW && px > 40) {
+        px -= 6;
+        g.font = '600 ' + px + 'px Georgia, serif';
+      }
+      g.shadowColor = 'rgba(255,190,90,.95)'; g.shadowBlur = 22;
       g.fillStyle = '#ffe3ae';
-      g.font = '600 ' + (label.length > 2 ? 92 : 168) + 'px Georgia, serif';
       g.fillText(label, w / 2, h / 2 + 6);
       g.shadowBlur = 0;
       g.fillStyle = '#fff6df';
@@ -6629,11 +6956,15 @@
      scenery still preloads lazily in finPreload. */
   function finBuildTicket() {
     if (finTicketGroup) return;
+    finSweepLight = stationLight;
+    finDawnLight = seaBounce;
+    finShaftLight = rimSpot;
     finDrawTicketFront();
     finDrawTicketBack();
     finTicketGroup = new THREE.Group();
-    finTicketGroup.position.set(0.04, 2.06, 0.98);
-    finTicketGroup.rotation.set(-0.16, -0.08, 0);
+    finTicketGroup.position.set(0.14, 2.03, 1.14);
+    finTicketGroup.rotation.set(-0.12, -0.06, 0);
+    finTicketGroup.scale.setScalar(0.84);
     cabinGroup.add(finTicketGroup);
     finTicketFlip = new THREE.Group();
     finTicketGroup.add(finTicketFlip);
@@ -6659,15 +6990,33 @@
       leg.rotation.x = 0.30;
     });
     bx(finTicketGroup, 0.42, 0.018, 0.05, MAT.brassAged, 0, -0.145, -0.012);
-    finTicketGlow = glowSprite(finTicketGroup, 0.08, 0.06, -0.10, 0.78, 0.0, 0xffd9a0);
-    pickProxy(cabinGroup, 0.66, 0.40, 0.26, 0.03, 2.06, 0.95, 'finTicket');
-    pickProxy(cabinGroup, 0.30, 0.36, 0.26, 0.20, 2.00, 0.93, 'finStamp');
+    finTicketGlow = glowSprite(finTicketGroup, 0.05, 0.05, -0.09, 0.58, 0.0, 0xffd9a0);
+    pickProxy(cabinGroup, 0.56, 0.36, 0.24, 0.14, 2.03, 1.12, 'finTicket');
+    pickProxy(cabinGroup, 0.26, 0.32, 0.24, 0.28, 1.98, 1.10, 'finStamp');
   }
-  function finPreload() {
-    if (!FIN || FIN.built) return;
-    FIN.built = true;
-    finBuildTicket();
-
+  /* Finale scenery is built in small slices between frames and
+     warmed with compileAsync chunk by chunk. The old version built
+     everything and called renderer.compile(scene) synchronously
+     inside the tap handler, after adding three new lights -- which
+     invalidated every lit program at once and froze the page for
+     seconds (forever, on a weak phone GPU). Now: no new lights
+     (borrowed above), no synchronous build on tap, and the entry
+     request queues until the essential chunks are ready. */
+  /* warm jobs run one per frame: without KHR_parallel_shader_compile
+     compileAsync can still block, so it never shares a frame with
+     a build chunk or another warm job */
+  function finWarm(root) {
+    if (!root) return;
+    (FIN.warmQueue = FIN.warmQueue || []).push(root);
+  }
+  function finWarmNow(root) {
+    if (!root || !renderer.compileAsync) return;
+    try {
+      var p = renderer.compileAsync(root, camera, scene);
+      if (p && p.catch) p.catch(function () { /* warm-up is best-effort */ });
+    } catch (e) { /* warm-up is best-effort */ }
+  }
+  function finChunkLeverClock() {
     /* --- brass departure lever + cab clock ---
        The model already carries a ControlLever in the cab at
        (16.35, 2.03, 0.72); animate that arm, add only glow + proxy. */
@@ -6679,8 +7028,9 @@
     finFindModelLever();
     finDrawClock(0);
     var clockGroup = new THREE.Group();
-    clockGroup.position.set(16.80, TRAIN_Y + 3.55, 0.05);
-    clockGroup.rotation.y = -Math.PI / 2 + 0.35;
+    clockGroup.position.set(16.52, TRAIN_Y + 3.42, -0.58);
+    clockGroup.rotation.y = -Math.PI / 2 + 0.52;
+    clockGroup.scale.setScalar(0.86);
     scene.add(clockGroup);
     var clockRim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.035, 12, 36), MAT.brass);
     clockGroup.add(clockRim);
@@ -6691,13 +7041,16 @@
     clockGroup.add(clockFace);
     bx(clockGroup, 0.10, 0.30, 0.06, MAT.brassAged, 0, 0.38, -0.03);
 
+    finWarm(finLeverGroup);
+  }
+  function finChunkDoors() {
     /* --- coach side door that closes at departure --- */
     finDoorGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 2.05),
       new THREE.MeshBasicMaterial({ color: 0xffc98a, transparent: true, opacity: 0.85 }));
-    finDoorGlow.position.set(7.65, TRAIN_Y + 1.95, 1.435);
+    finDoorGlow.position.set(7.65, TRAIN_Y + 1.95, 1.50);
     scene.add(finDoorGlow);
     finDoorPanel = new THREE.Group();
-    finDoorPanel.position.set(8.62, TRAIN_Y + 1.95, 1.475);
+    finDoorPanel.position.set(8.62, TRAIN_Y + 1.95, 1.525);
     scene.add(finDoorPanel);
     bx(finDoorPanel, 0.94, 2.08, 0.055, MAT.greenPaint, 0, 0, 0);
     bx(finDoorPanel, 0.62, 0.72, 0.02, std(0xffd9a0, 0.4, 0, { emissive: 0xffb46b, emissiveIntensity: 0.85 }), 0, 0.42, 0.035);
@@ -6709,10 +7062,10 @@
        traveller actually sees from the driving position */
     finCabDoorGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.95),
       new THREE.MeshBasicMaterial({ color: 0xffc98a, transparent: true, opacity: 0.8 }));
-    finCabDoorGlow.position.set(15.02, TRAIN_Y + 2.95, 1.45);
+    finCabDoorGlow.position.set(15.02, TRAIN_Y + 2.95, 1.34);
     scene.add(finCabDoorGlow);
     finCabDoor = new THREE.Group();
-    finCabDoor.position.set(15.98, TRAIN_Y + 2.95, 1.40);
+    finCabDoor.position.set(15.98, TRAIN_Y + 2.95, 1.29);
     scene.add(finCabDoor);
     var cabDoorSlab = bx(finCabDoor, 0.88, 1.98, 0.055, MAT.greenPaint, 0, 0, 0);
     cabDoorSlab.castShadow = false;
@@ -6722,6 +7075,9 @@
     finCabDoor.visible = false;
     finCabDoorGlow.visible = false;
 
+    finWarm(finDoorPanel); finWarm(finCabDoor);
+  }
+  function finChunkGate() {
     /* --- the time gate: thick brass ring, twelve ticks, numerals --- */
     finGate = new THREE.Group();
     finGate.position.set(finGateX(0), 3.05, 0);
@@ -6769,8 +7125,11 @@
     for (var ni = 1; ni <= 10; ni++) finNumTex[ni] = finNumeralTexture(String(ni));
     finNumTex[0] = finNumeralTexture('00:00');
     finNumeral = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: finNumTex[10], transparent: true, opacity: 0, depthWrite: false, fog: false
+      map: finNumTex[10], transparent: true, opacity: 0, depthWrite: false,
+      depthTest: false, fog: false
     }));
+    finNumeral.renderOrder = 40;   /* countdown/00:00 always fully readable */
+    if (typeof reflectionHidden !== 'undefined') reflectionHidden.push(finNumeral);
     finNumeral.scale.set(3.1, 3.1, 1);
     finNumeral.position.set(0, 3.55, 0);
     finGate.add(finNumeral);
@@ -6790,17 +7149,22 @@
       new THREE.MeshBasicMaterial({ map: waterTex, transparent: true, opacity: 0,
         blending: THREE.AdditiveBlending, depthWrite: false }));
     finGateWater.rotation.x = -Math.PI / 2;
-    finGateWater.position.set(finGateX(0), 0.07, 0);
-    finGateWater.renderOrder = 3;
+    finGateWater.position.set(finGateX(0), 0.12, 0);
+    finGateWater.renderOrder = 2;
     scene.add(finGateWater);
+    if (typeof reflectionHidden !== 'undefined') reflectionHidden.push(finGateWater);
     finGate.visible = false;
 
     /* gold sweep that travels along the train at midnight */
-    finSweepLight = new THREE.PointLight(0xffc26b, 0, 26, 2);
-    finSweepLight.position.set(FIN_LOCO_FRONT, 3.9, 0);
-    scene.add(finSweepLight);
+    /* borrow the shared station point light for the gold sweep:
+       adding a light here would change the light count and force
+       every lit material in the scene to recompile in one frame */
+    finSweepLight = stationLight;
     finSweepGlow = glowSprite(scene, FIN_LOCO_FRONT, 3.6, 0, 6.0, 0.0, 0xffc98a);
 
+    finWarm(finGate);
+  }
+  function finChunkFireworks() {
     /* --- fireworks: a whole volley over the far sea ---
        Peonies, chrysanthemums with trails, a tilted ring, long
        gold willows and two-colour doubles, mirrored on the water;
@@ -6863,14 +7227,20 @@
         geo.setAttribute('color', colAttr);
         var mat = new THREE.PointsMaterial({
           map: finSparkTex, vertexColors: true,
-          size: isSea ? 2.7 : 2.1, transparent: true, opacity: 0,
-          depthWrite: false, depthTest: !isSea,
+          size: isSea ? 2.25 : 2.1, transparent: true, opacity: 0,
+          /* sea sparks lie on the water plane (y set in the update),
+             so depth testing lets train and rails occlude them:
+             the reflection can never paint over the coachwork */
+          depthWrite: false, depthTest: true,
           blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false
         });
         var pts = new THREE.Points(geo, mat);
         pts.frustumCulled = false;
         pts.visible = false;
-        if (isSea) pts.renderOrder = 2;
+        if (isSea) {
+          pts.renderOrder = 3;
+          if (typeof reflectionHidden !== 'undefined') reflectionHidden.push(pts);
+        }
         scene.add(pts);
         return pts;
       }
@@ -6887,6 +7257,9 @@
       });
     });
 
+    finFireworks.forEach(function (fw) { finWarm(fw.sky); finWarm(fw.sea); });
+  }
+  function finChunkDawn() {
     /* --- dawn: overlay sky, sun, lights, interior shaft --- */
     finDawnUniforms = {
       uDawn: { value: 0 },
@@ -6940,16 +7313,152 @@
     finSunDisc.renderOrder = -6;
     finSunDisc.visible = false;
     scene.add(finSunDisc);
-    finDawnLight = new THREE.DirectionalLight(0xffb47e, 0);
-    finDawnLight.position.set(FIN_SUN_AZ.x * 120, 14, FIN_SUN_AZ.y * 120);
-    scene.add(finDawnLight); scene.add(finDawnLight.target);
-    finShaftLight = new THREE.SpotLight(0xffc98a, 0, 14, 0.52, 0.95, 1.6);
-    finShaftLight.position.set(SEAT_X + 2.6, TRAIN_Y + 3.3, 5.4);
-    finShaftLight.target.position.set(SEAT_X + 0.21, TRAIN_Y + 2.1, 1.02);
-    scene.add(finShaftLight); scene.add(finShaftLight.target);
+    /* borrow seaBounce (directional) and rimSpot (spot) for dawn
+       and the interior shaft: same light types, so the program
+       cache key never changes and nothing recompiles mid-ride.
+       finApplyDawn / finStep retune them, finRestoreLights puts
+       them back. */
+    finDawnLight = seaBounce;
+    finShaftLight = rimSpot;
     finShaftPatch = glowSprite(cabinGroup, SEAT_X + 0.21, 2.22, 1.02, 0.85, 0.0, 0xffd9a0);
-
-    try { renderer.compile(scene, camera); } catch (e) { /* preload is best-effort */ }
+    finWarm(finDawnDome);
+  }
+  function finPreload() {
+    if (FIN.built || FIN.building) return;
+    FIN.building = true;
+    finBuildTicket();
+    FIN.buildQueue = [
+      { name: 'lever', essential: true, run: finChunkLeverClock },
+      { name: 'doors', essential: true, run: finChunkDoors },
+      { name: 'gate', essential: true, run: finChunkGate },
+      { name: 'fireworks', essential: false, run: finChunkFireworks },
+      { name: 'dawn', essential: false, run: finChunkDawn }
+    ];
+    /* December platform builds in slices too; queue it behind the
+       opening stations now so staging it at the lever is free */
+    queueStation(11, false);
+  }
+  function finPreloadTick(budgetMs) {
+    if (!FIN.building && !(FIN.warmQueue && FIN.warmQueue.length)) return;
+    if (FIN.warmQueue && FIN.warmQueue.length) {
+      finWarmNow(FIN.warmQueue.shift());
+      if (!FIN.buildQueue.length && !FIN.warmQueue.length) {
+        FIN.building = false; FIN.built = true; FIN.essential = true;
+      }
+      return;
+    }
+    var started = performance.now();
+    while (FIN.buildQueue.length) {
+      var chunk = FIN.buildQueue.shift();
+      try { chunk.run(); } catch (e) { /* a failed chunk must not wedge the entry */ }
+      if (chunk.essential &&
+          !FIN.buildQueue.some(function (c) { return c.essential; })) {
+        FIN.essential = true;
+      }
+      if (FIN.warmQueue && FIN.warmQueue.length) break;
+      if (performance.now() - started > (budgetMs || 2.6)) break;
+    }
+    if (!FIN.buildQueue.length && !(FIN.warmQueue && FIN.warmQueue.length)) {
+      FIN.building = false;
+      FIN.built = true;
+      FIN.essential = true;
+    }
+  }
+  /* last-resort drain for the entry watchdog and test hooks:
+     essential chunks only, still no compile-everything call */
+  function finDrainEssentialSync() {
+    finPreload();
+    var guard = 0;
+    while (!FIN.essential && FIN.buildQueue.length && guard++ < 8) {
+      var chunk = FIN.buildQueue.shift();
+      try { chunk.run(); } catch (e) { /* keep going */ }
+      if (chunk.essential &&
+          !FIN.buildQueue.some(function (c) { return c.essential; })) {
+        FIN.essential = true;
+      }
+    }
+    while (FIN.warmQueue && FIN.warmQueue.length) finWarmNow(FIN.warmQueue.shift());
+    if (!FIN.buildQueue.length) { FIN.building = false; FIN.built = true; }
+  }
+  function finPreloadSync() {
+    finPreload();
+    var guard = 0;
+    while (FIN.buildQueue.length && guard++ < 8) {
+      var chunk = FIN.buildQueue.shift();
+      try { chunk.run(); } catch (e) { /* keep going */ }
+    }
+    while (FIN.warmQueue && FIN.warmQueue.length) finWarmNow(FIN.warmQueue.shift());
+    FIN.building = false; FIN.built = true; FIN.essential = true;
+  }
+  /* borrowed-light bookkeeping */
+  function finRestoreLights() {
+    if (FIN.shaftOn) {
+      FIN.shaftOn = false;
+      rimSpot.position.set(38, 22, -26);
+      rimSpot.target.position.set(21.0, 3.8, 0);
+      rimSpot.angle = 0.34; rimSpot.penumbra = 1.0;
+      rimSpot.distance = 0; rimSpot.decay = 2;
+      rimSpot.color.setHex(0x8fb4e6);
+      rimSpot.intensity = 1250;
+    }
+    stationLight.distance = 36;
+  }
+  function finRequestEntry() {
+    if (FIN.phase === 'lever' || FIN.phase === 'run') return;
+    guideLearn('finaleEntry');
+    FIN.taken = true;
+    closeDiary();
+    if (!FIN.pendingEntry) {
+      FIN.pendingEntry = true;
+      FIN.pendingSince = performance.now();
+      FIN.entryBoarding = false;
+      FIN.entryBeatAt = 0;
+    }
+    finPreload();
+    queueStation(11, true);
+    if (!FIN.essential) finCaption('末班车准备中，马上前往零点…', 5);
+    finEntryService();
+  }
+  function finEntryService() {
+    if (!FIN.pendingEntry) return;
+    if (FIN.phase === 'lever' || FIN.phase === 'run') {
+      FIN.pendingEntry = false; FIN.entryBoarding = false;
+      return;
+    }
+    var now = performance.now();
+    if (!FIN.essential) {
+      finPreloadTick(7);
+      /* watchdog: a queued tap must never wait forever -- after
+         12s, finish the essential chunks outright and proceed */
+      if (now - FIN.pendingSince > 12000) finDrainEssentialSync();
+      if (!FIN.essential) return;
+    }
+    if (mode === 'transit') {
+      /* camera is mid-move; the tween watchdog guarantees it lands.
+         If it somehow has not in 7s, snap it home and continue. */
+      if (now - FIN.pendingSince > 7000 && typeof finishCamTween === 'function') {
+        finishCamTween();
+      }
+      if (mode === 'transit') return;
+    }
+    if (mode === 'outside') {
+      if (!FIN.entryBoarding) {
+        FIN.entryBoarding = true;
+        finCaption('上车，前往零点', 3);
+        enterCabin(false, function () {
+          FIN.entryBeatAt = performance.now() + 450;
+        });
+      }
+      return;
+    }
+    if (mode === 'inside') {
+      if (FIN.entryBeatAt && now < FIN.entryBeatAt) return;
+      FIN.pendingEntry = false;
+      FIN.entryBoarding = false;
+      FIN.entryBeatAt = 0;
+      if (FIN.arrived || FIN.phase === 'done') finReplay();
+      else finStartLever();
+    }
   }
 
   /* ---------- dawn state, applied as one grade ---------- */
@@ -6961,7 +7470,7 @@
   var FIN_CLOUD_DAWN = new THREE.Color(0xf2c4b8);
   function finApplyDawn(d) {
     FIN.dawn = d;
-    if (!FIN.built) return;
+    if (!finDawnUniforms) return;
     finDawnUniforms.uDawn.value = d;
     finDawnDome.visible = d > 0.003;
     var sunY = -26 + d * 108;
@@ -6976,8 +7485,16 @@
     moonLight.intensity = 2.25 - 1.45 * d;
     fillLight.intensity = 0.78 + 0.35 * d;
     if (typeof hemiLight !== 'undefined' && hemiLight) hemiLight.intensity = (lightRig ? 0.82 : 0.90) + 0.55 * d;
-    finDawnLight.intensity = 2.5 * d;
-    finDawnLight.position.y = 6 + d * 26;
+    /* seaBounce doubles as the dawn directional; d=0 restores it */
+    if (d <= 0.001) {
+      seaBounce.position.set(-10, -14, 34);
+      seaBounce.color.setHex(0x4d96ad);
+      seaBounce.intensity = 0.52;
+    } else {
+      seaBounce.position.set(FIN_SUN_AZ.x * 120, 6 + d * 26, FIN_SUN_AZ.y * 120);
+      seaBounce.color.setHex(0x4d96ad).lerp(finTmpColor.setHex(0xffb47e), d);
+      seaBounce.intensity = 0.52 * (1 - d) + 2.5 * d;
+    }
     if (starUniforms.uFade) starUniforms.uFade.value = 1 - 0.88 * d;
     if (typeof milkyUniforms !== 'undefined' && milkyUniforms.uFade) {
       milkyUniforms.uFade.value = 1 - 0.92 * d;
@@ -7064,16 +7581,18 @@
           var z = def.pos[2] + part.d[2] * r;
           skyPos.setXYZ(idx, x, y, z);
           /* the sea answers a breath later: the same burst a
-             moment younger, flattened under the surface */
+             moment younger, projected onto the water surface
+             itself (just above the wave crests), never mirrored
+             beneath it where only depthTest:false could show it */
           var sa = a - 0.38;
           if (sa < 0) {
             seaPos.setXYZ(idx, def.pos[0], -60, def.pos[2]);
           } else {
             var sr = def.r * part.spd * (1 - Math.exp(-sa * 2.25));
             seaPos.setXYZ(idx,
-              def.pos[0] + part.d[0] * sr + sa * 0.65,
-              -(def.pos[1] + part.d[1] * sr - droop * sa * sa) * 0.92,
-              def.pos[2] + part.d[2] * sr);
+              def.pos[0] + part.d[0] * sr * 1.06 + sa * 0.65,
+              0.10,
+              def.pos[2] + part.d[2] * sr * 0.82);
           }
           var fade = Math.pow(Math.max(0, 1 - a / def.life), 1.5);
           var bright = fade * Math.pow(0.52, k) * 1.55;
@@ -7096,7 +7615,7 @@
       var env = Math.min(1, age / 0.12 + 0.15);
       fw.sky.material.opacity = 0.92 * env;
       fw.sea.material.opacity = seaOn
-        ? 0.30 * Math.min(1, seaAge / 0.3 + 0.1) * Math.max(0, 1 - seaAge / def.life)
+        ? 0.26 * Math.min(1, seaAge / 0.3 + 0.1) * Math.max(0, 1 - seaAge / def.life)
         : 0;
     });
   }
@@ -7124,7 +7643,7 @@
     } else if (t >= 18 && t < 21.5) {
       finNumeral.material.map = finNumTex[0];
       finNumeral.material.opacity = 0.95 * (1 - finSmooth((t - 19.6) / 1.9));
-      finNumeral.scale.set(4.6, 2.3, 1);
+      finNumeral.scale.set(5.6, 1.87, 1);
     } else {
       finNumeral.material.opacity = 0;
     }
@@ -7157,10 +7676,14 @@
   }
 
   /* ---------- camera choreography ---------- */
+  var finCamKeysCache = null, finCamKeysPortrait = null;
   function finCamKeys() {
+    var portraitNow = viewW() / viewH() < 0.85;
+    if (finCamKeysCache && finCamKeysPortrait === portraitNow) return finCamKeysCache;
+    finCamKeysPortrait = portraitNow;
     var eye = seatEye();
     var tgt = seatLookTarget();
-    return [
+    finCamKeysCache = [
       [0,    [14.95, 3.62, -0.92], [16.70, 2.95, 0.55], 58],
       [1.8,  [14.55, 3.80, 0.55],  [30.0, 3.10, 1.50], 56],
       [3.6,  [15.20, 4.00, 3.10],  [48.0, 3.20, 1.60], 54],
@@ -7177,6 +7700,7 @@
       [37,   [eye.x, eye.y, eye.z], [tgt.x, tgt.y, tgt.z], seatFov()],
       [45,   [eye.x, eye.y, eye.z], [tgt.x, tgt.y, tgt.z], seatFov()]
     ];
+    return finCamKeysCache;
   }
   var finCamPos = new THREE.Vector3(), finCamTgt = new THREE.Vector3();
   function finCameraPose(t) {
@@ -7240,17 +7764,18 @@
     drawTicket();
   }
   function finTakeTicket() {
-    finPreload();
-    guideLearn('finaleEntry');
-    FIN.taken = true;
-    closeDiary();
-    if (mode === 'outside') enterCabin(false);
-    if (mode === 'inside') { lookYaw = 0.30; lookPitch = -0.45; }
-    finCaption('点一点桌上的单程票，前往零点', 5);
+    finRequestEntry();
   }
   function finStartLever() {
+    if (!FIN.essential) { finRequestEntry(); return; }
     guideLearn('finale');
     finPreload();
+    finRestoreLights();
+    /* stationLight becomes the gold sweep for the crossing */
+    stationLight.color.setHex(0xffc26b);
+    stationLight.distance = 26;
+    stationLight.position.set(FIN_LOCO_FRONT, 3.9, 0);
+    stationLight.intensity = 0;
     finFindModelLever();
     finStageDecember();
     for (var si2 = 0; si2 < 12; si2++) {
@@ -7293,9 +7818,12 @@
     if (finCabDoorGlow) finCabDoorGlow.visible = true;
     var pose = finLeverPose();
     var via = camera.position.z > 2.2
-      ? [new THREE.Vector3(4.0, 3.4, 4.6), new THREE.Vector3(10.0, 3.6, 2.0)]
-      : [new THREE.Vector3(SEAT_X + 2.4, TRAIN_Y + 2.7, 0.6),
-         new THREE.Vector3(9.5, TRAIN_Y + 2.9, 0.1)];
+      ? [new THREE.Vector3(4.0, 3.6, 5.0), new THREE.Vector3(10.5, 3.9, 3.2),
+         new THREE.Vector3(14.3, 3.85, 1.85)]
+      : [new THREE.Vector3(2.8, TRAIN_Y + 2.58, -0.16),
+         new THREE.Vector3(7.0, TRAIN_Y + 2.58, -0.08),
+         new THREE.Vector3(9.6, TRAIN_Y + 2.86, 0.02),
+         new THREE.Vector3(12.6, 3.55, -0.35)];
     tweenCameraTo(pose.pos, pose.tgt, pose.fov, reduced ? 0.7 : 2.3, via, null);
     finCaption('拉下黄铜发车杆 · 前往零点', 6);
   }
@@ -7330,6 +7858,7 @@
   }
   function finFinish() {
     FIN.phase = 'done';
+    finRestoreLights();
     mode = 'inside';
     lookYaw = defaultYaw(); lookPitch = defaultPitch(); lean = 0;
     controls.enabled = false;
@@ -7408,18 +7937,27 @@
     var dawn = finSmooth((t - 24) / 20);
     finApplyDawn(dawn);
     var shaftK = finSmooth((t - 33) / 6);
-    if (finShaftLight) {
+    if (finShaftLight && shaftK > 0) {
+      if (!FIN.shaftOn) {
+        FIN.shaftOn = true;
+        rimSpot.position.set(SEAT_X + 2.6, TRAIN_Y + 3.3, 5.4);
+        rimSpot.angle = 0.52; rimSpot.penumbra = 0.95;
+        rimSpot.distance = 14; rimSpot.decay = 1.6;
+        rimSpot.color.setHex(0xffc98a);
+      }
       finShaftLight.intensity = 42 * shaftK;
       var toTicket = finSmooth((t - 39) / 4);
       finShaftLight.target.position.set(
         (SEAT_X + 0.21) + (0.12 - (SEAT_X + 0.21)) * toTicket,
         (TRAIN_Y + 2.10) + (TRAIN_Y + 2.03 - (TRAIN_Y + 2.10)) * toTicket,
         1.02 + (0.98 - 1.02) * toTicket);
-      finShaftPatch.position.set(
-        (SEAT_X + 0.21) + (0.12 - (SEAT_X + 0.21)) * toTicket,
-        2.22 - 0.14 * toTicket,
-        1.02 + (0.98 - 1.02) * toTicket);
-      finShaftPatch.material.opacity = 0.30 * shaftK;
+      if (finShaftPatch) {
+        finShaftPatch.position.set(
+          (SEAT_X + 0.21) + (0.12 - (SEAT_X + 0.21)) * toTicket,
+          2.22 - 0.14 * toTicket,
+          1.02 + (0.98 - 1.02) * toTicket);
+        finShaftPatch.material.opacity = 0.30 * shaftK;
+      }
     }
     /* arrival stamp presses itself as the light reaches the ticket */
     if (!FIN.stamped && t >= 40) {
@@ -7495,23 +8033,15 @@
         }
       }
     }
+    /* staged preload: start once the opening still is revealed so
+       the scenery is ready long before anyone taps 前往零点; a
+       pending entry raises the per-frame budget. Building never
+       blocks a tap, and the entry queue is serviced every frame. */
     if (!FIN.built) {
-      var decDx = stationDx(11);
-      if ((decDx < 140 && decDx > -70) || stoppedAt === 11) finPreload();
-      else {
-        /* souvenir flip can still animate before the scenery loads */
-        if (FIN.flipT !== FIN.flipTarget) {
-          var fdir = FIN.flipTarget > FIN.flipT ? 1 : -1;
-          FIN.flipT = Math.max(0, Math.min(1, FIN.flipT + fdir * dt / 0.85));
-        }
-        if (finTicketFlip) {
-          var ffk = finSmooth(FIN.flipT);
-          finTicketFlip.rotation.y = ffk * Math.PI;
-          finTicketFlip.position.y = Math.sin(ffk * Math.PI) * 0.07;
-        }
-        if (!params.get('finale')) return;
-      }
+      if (window.__veilDone || FIN.pendingEntry || params.get('finale')) finPreload();
+      finPreloadTick(FIN.pendingEntry ? 7 : 2.6);
     }
+    finEntryService();
     if (finGate && FIN.phase === 'idle') {
       finGate.visible = stoppedAt === 11;
       finGateWater.visible = stoppedAt === 11;
@@ -7538,7 +8068,7 @@
       FIN.testDone = true;
       var what = params.get('finale');
       var ft = parseFloat(params.get('ft') || '0') || 0;
-      finPreload();
+      finPreloadSync();
       finStageDecember();
       mode = 'inside';
       lookYaw = defaultYaw(); lookPitch = defaultPitch();
@@ -7573,7 +8103,7 @@
   }
   var finDiaryBtn = document.getElementById('diaryFinaleBtn');
   if (finDiaryBtn) {
-    finDiaryBtn.addEventListener('click', function () { finTakeTicket(); });
+    finDiaryBtn.addEventListener('click', function () { finRequestEntry(); });
   }
   addEventListener('keydown', function (e) {
     if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
@@ -7582,12 +8112,14 @@
       e.preventDefault();
     } else if (FIN.phase === 'lever' && e.key === 'Escape') {
       finCancelLever();
+    } else if (FIN.pendingEntry && e.key === 'Escape') {
+      FIN.pendingEntry = false; FIN.entryBoarding = false;
+      finCaption('', 0.1);
     } else if (e.key === 'm' || e.key === 'M') {
       if (finMuteEl) finMuteEl.click();
-    } else if ((e.key === 'n' || e.key === 'N') && mode === 'inside' &&
+    } else if ((e.key === 'n' || e.key === 'N') &&
                FIN.phase === 'idle' && !FIN.arrived) {
-      finPreload();
-      finStartLever();
+      finRequestEntry();
     } else if ((e.key === 'f' || e.key === 'F') && mode === 'inside' && FIN.arrived) {
       FIN.flipped = !FIN.flipped;
       FIN.flipTarget = FIN.flipped ? 1 : 0;
@@ -7595,6 +8127,8 @@
   });
   window.__finale = {
     preload: finPreload,
+    preloadSync: finPreloadSync,
+    requestEntry: finRequestEntry,
     takeTicket: finTakeTicket,
     startLever: finStartLever,
     startRun: finStartRun,
@@ -7613,6 +8147,7 @@
     state: function () {
       return {
         phase: FIN.phase, t: FIN.t, built: FIN.built,
+        essential: FIN.essential, pendingEntry: FIN.pendingEntry,
         gateX: finGate ? finGate.position.x : null,
         locoFront: FIN_LOCO_FRONT,
         dist18: finDist(18), speed: speedNow, dawn: FIN.dawn,
@@ -7712,7 +8247,10 @@
     lastRender = now || 0;
     // shadow map re-rendered every frame shimmers on the coarse phone
     // map; every third frame is steadier and cheaper (desktop: every 2nd)
-    if ((frameNo++ % (isMobile ? 3 : 2)) === 0) renderer.shadowMap.needsUpdate = true;
+    frameNo++;
+    /* shadow and reflection passes never land on the same frame:
+       stacked together they were the visible hitch on view switches */
+    if ((frameNo % (isMobile ? 4 : 3)) === 1) renderer.shadowMap.needsUpdate = true;
     /* dynamic resolution steps reallocate every render target and
        read as a flash on phones, so phones keep a fixed ratio */
     if (lightRig && !isMobile && !SHOT && !MAX_FRAMES && trainReady && frameMs < 250) {
@@ -7783,7 +8321,9 @@
         // clouds thin out long before reaching the moon's patch of sky,
         // so a dark cloud body never parks beside the disc as a false
         // shadow (sprite half-widths reach ~0.2 rad from their centres)
-        var cosAng = c.position.clone().normalize().dot(MOON_DIR);
+        var cl = c.position.length() || 1;
+        var cosAng = (c.position.x * MOON_DIR.x + c.position.y * MOON_DIR.y +
+          c.position.z * MOON_DIR.z) / cl;
         var ang = Math.acos(Math.min(1, Math.max(-1, cosAng)));
         var fadeT = Math.min(1, Math.max(0, (ang - 0.15) / 0.20));
         c.material.opacity = c.userData.baseOpacity * fadeT * fadeT * (3 - 2 * fadeT);
@@ -7894,6 +8434,21 @@
     fAttr.aAlpha.needsUpdate = true; fAttr.aSeed.needsUpdate = true; fAttr.aMix.needsUpdate = true;
 
     // camera tween / idle return / cinematic breathing
+    if (camTween && performance.now() - camTween.startedAt >
+        camTween.dur * 1000 + 3000) {
+      finishCamTween();   // watchdog: a move can never hang the page
+    }
+    if (!camTween && mode === 'transit') {
+      /* orphaned transit (interrupted move): settle by camera side */
+      if (camera.position.z < 1.42) {
+        mode = 'inside';
+        lookYaw = defaultYaw(); lookPitch = defaultPitch(); lean = 0;
+        controls.enabled = false;
+      } else {
+        mode = 'outside';
+        controls.enabled = true;
+      }
+    }
     if (camTween) {
       camTween.t += dt;
       var k = Math.min(1, camTween.t / camTween.dur);
@@ -7916,6 +8471,7 @@
     } else if (mode === 'inside') {
       applySeatCamera(elapsed);
     } else {
+      if (camera.near !== 0.15) { camera.near = 0.15; camera.updateProjectionMatrix(); }
       controls.target.clamp(TARGET_BOX.min, TARGET_BOX.max);
       controls.update();
       if (camera.position.y < 0.38) camera.position.y = 0.38;
@@ -7943,11 +8499,14 @@
 
     camera.updateMatrixWorld();
     guideTick();
-    /* size enforcement every frame, not on a watchdog cadence: if
-       the window, stage or buffer drifted for any reason, recover
-       before this frame is drawn, never after */
-    checkSize();
-    if ((reflFrame++ % (mode === 'inside' ? Math.max(reflEvery, isMobile ? 2 : 3) : reflEvery)) === 0) updateReflection();
+    /* size watchdog: clientWidth reads force layout, so poll at a
+       cadence; resize/orientation/visualViewport events still
+       recover immediately through scheduleResize */
+    if ((frameNo % 12) === 0) checkSize();
+    var reflStep = (camTween || mode === 'transit') ? Math.max(2, reflEvery) : reflEvery;
+    if ((reflFrame++ % reflStep) === 0 && (frameNo % (isMobile ? 4 : 3)) !== 1) {
+      updateReflection();
+    }
 
     /* never let a shadow or reflection pass leave a partial
        viewport, scissor or render target behind for the frame that
