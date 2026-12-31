@@ -321,7 +321,7 @@
 </head>
 <body>
 <div id="stage"></div>
-<p class="sr-only">时间列车 · 23:59：一列墨绿色复古蒸汽列车行驶在星空海洋上，车窗亮着琥珀色的灯，月亮与银河倒映在海面。列车开局停靠在一月 · 初雪站，共有五节客运车厢，停靠片刻后自行发车。点击第一节车厢任意处可以坐进亮着阅读灯的窗边座位，拖动大范围环顾；沿途有十二座月份车站，点击站牌停靠，停靠时再点本站站牌或车头即可发车，点击站台纪念物收入日记，点击桌边车票重新出发，点击桌上的「选一站出发」车票册可以直接选择任意月份车站开始。窗边黄铜调速器在车内车外都能切换正常、快速、极速三档，停靠时点它会直接出发并加速。点击窗边下车拉环或车门黄铜把手回到站台，车内双击也能下车。车外可以拖拽旋转、滚轮或双指缩放，点击月亮触发流星雨，点击车头喷出蒸汽，双击回到站台默认镜头。第一次乘车时站台木牌会写明玩法，当前该点的地方有呼吸光圈和短句提示，做对后消失并记住。右下角常驻「前往零点」车票入口，任意时刻可直达跨年终章；桌上也常驻一张放大的去往 2027 单程票，票角印着「前往零点」，每站站牌下挂着前往零点牌，选站册里也有终章入口，日记翻到十二月也能取出这张票；点票后镜头转向驾驶室黄铜发车杆，轻点或拉动发车杆即可开始约 45 秒的跨年终章：离站、最后十秒倒计时、零点穿过时间之门与烟花、回到原座位看日出，车票盖上到达章，翻到背面是「下一站，明天。」，点背面的回程章可以再次体验，日记里的照片和文字会保留。</p>
+<p class="sr-only">时间列车 · 23:59：一列墨绿色复古蒸汽列车行驶在星空海洋上，车窗亮着琥珀色的灯，月亮与银河倒映在海面。列车开局停靠在一月 · 初雪站，共有五节客运车厢，停靠片刻后自行发车。点击第一节车厢任意处可以坐进亮着阅读灯的窗边座位，拖动大范围环顾；沿途有十二座月份车站，点击站牌停靠，停靠时再点本站站牌或车头即可发车，点击站台纪念物收入日记，点击桌边车票重新出发，点击桌上的「选一站出发」车票册可以直接选择任意月份车站开始。窗边黄铜调速器在车内车外都能切换正常、快速、极速三档，停靠时点它会直接出发并加速。点击窗边下车拉环或车门黄铜把手回到站台，车内双击也能下车。车外可以拖拽旋转、滚轮或双指缩放，点击月亮触发流星雨，点击车头喷出蒸汽，双击回到站台默认镜头。第一次乘车时站台木牌会写明玩法，当前该点的地方有呼吸光圈和短句提示，做对后消失并记住。右下角常驻「前往零点」车票入口，任意时刻可直达跨年终章；桌上也常驻一张放大的去往 2027 单程票，票角印着「前往零点」，每站站牌下挂着前往零点牌，选站册里也有终章入口，日记翻到十二月也能取出这张票；点票后镜头转向驾驶室黄铜发车杆，轻点或拉动发车杆即可开始约 45 秒的跨年终章：离站、最后十秒倒计时、零点穿过时间之门与烟花、回到原座位看日出，车票盖上到达章，翻到背面是「下一站，明天。」，点背面的回程章可以再次体验，日记里的照片和文字会保留。全程有舒缓的钢琴弦乐与列车轮轨声，第一次点按或按键后开启，右下角「声」按钮可静音；终章零点后十余束多色烟花次第绽放并倒映海面，音乐在回到座位后仍有长长的晨曦余韵。</p>
 <div id="vignette"></div>
 <div id="diary" role="dialog" aria-modal="true" aria-label="旅行日记">
   <div class="book">
@@ -365,7 +365,7 @@
   点<b>纪念物</b>收进日记，留一句话<br>
   点<b>车票</b>下一站 · <b>选站册</b>选月份<br>
   <b>调速器</b>加速 · <b>下车拉环</b>回车外<br>
-  拖动环顾 · 双指或滚轮缩放<br>
+  拖动环顾 · 缩放 · 点任意处有声<br>
   <b>「前往零点」</b>直达跨年终章</p>
   <button type="button" id="guideSignClose">知道了，出发</button>
 </aside>
@@ -5964,21 +5964,249 @@
       finCaptionEl.classList.remove('show');
       FIN.captionUntil = 0;
     }
-    if (finMuteEl) {
-      var show = FIN.phase === 'lever' || FIN.phase === 'run' || FIN.phase === 'done';
-      finMuteEl.classList.toggle('show', show);
-    }
+    /* sound now runs the whole journey, so the mute switch is
+       always within reach, not just during the finale */
+    if (finMuteEl) finMuteEl.classList.add('show');
   }
   if (finMuteEl) {
     finMuteEl.addEventListener('click', function () {
       FIN.muted = !FIN.muted;
       finMuteEl.textContent = FIN.muted ? '静' : '声';
       finMuteEl.setAttribute('aria-label', FIN.muted ? '开启声音' : '静音');
-      if (FIN.audio) FIN.audio.master.gain.value = FIN.muted ? 0 : 0.9;
+      if (FIN.audio) {
+        var tNow = FIN.audio.ctx.currentTime;
+        FIN.audio.master.gain.cancelScheduledValues(tNow);
+        FIN.audio.master.gain.setTargetAtTime(FIN.muted ? 0 : 0.9, tNow, 0.08);
+      }
     });
   }
 
-  /* ---------- synthesized sound, started by the traveller ---------- */
+  /* ============================================================
+     Sound for the whole journey, synthesized live (no audio
+     files, nothing to license):
+       - a gentle piano-and-strings loop that runs from the first
+         tap anywhere, seamless bar to bar;
+       - rail sound that follows the train: low rumble, rail hiss,
+         clickety-clack over the joints and soft steam chuffs,
+         all swelling with speed and settling at a stop;
+       - a composed finale arc on the same 45-second timeline:
+         sparse departure, rising countdown, midnight climax,
+         dawn, then a long coda that keeps ringing after the
+         seat is handed back before the journey loop resumes.
+     ============================================================ */
+  var SND = {
+    started: false,
+    mode: 'journey',          // journey | finale (finale includes its coda)
+    barIndex: 0, nextBarAt: 0, loopCount: 0,
+    finaleStartAt: 0, finalePtr: 0,
+    jointPhase: 0, chuffPhase: 0, panFlip: 1,
+    prevSpeed: 0, gainTimer: 0, muffled: null, timer: 0
+  };
+  var SND_BAR = 3.6;                       // one slow bar, seconds
+  var SND_FINALE_END = 74;                 // coda rings to here, then the loop resumes
+  function sndFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+  var SND_CHORDS = {
+    C:  { b: 48, p: [55, 59, 64, 67] },
+    C9: { b: 48, p: [55, 62, 64, 71] },
+    Am: { b: 45, p: [52, 55, 60, 64] },
+    F:  { b: 41, p: [53, 57, 60, 64] },
+    Em: { b: 40, p: [52, 55, 59, 62] },
+    Dm: { b: 38, p: [53, 57, 60, 65] },
+    G:  { b: 43, p: [55, 59, 62, 69] }
+  };
+  /* eight bars, C major, melody written for a night train window */
+  var SND_BARS = [
+    { c: 'C',  mel: [[0, 76, .50], [1.8, 74, .34], [2.7, 72, .40]] },
+    { c: 'Am', mel: [[0.9, 71, .36], [1.8, 72, .40], [2.7, 76, .44]] },
+    { c: 'F',  mel: [[0, 69, .42], [1.8, 72, .38], [2.7, 77, .46]] },
+    { c: 'Em', mel: [[0.9, 76, .40], [1.8, 74, .34], [2.7, 71, .36]] },
+    { c: 'F',  mel: [[0, 69, .42], [0.9, 67, .32], [1.8, 69, .38], [2.7, 72, .42]] },
+    { c: 'Am', mel: [[0, 76, .46], [1.8, 72, .36], [2.7, 71, .34]] },
+    { c: 'Dm', mel: [[0, 74, .44], [1.8, 77, .42], [2.7, 76, .38]] },
+    { c: 'G',  mel: [[0, 74, .40], [1.8, 71, .36], [2.7, 67, .32]] }
+  ];
+  function sndPiano(midi, at, vel, dur) {
+    if (!FIN.audio) return;
+    var ctx = FIN.audio.ctx, f = sndFreq(midi);
+    var g = ctx.createGain();
+    var peak = 0.16 * (vel || 0.45);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0011), at + 0.012);
+    g.gain.exponentialRampToValueAtTime(peak * 0.32, at + 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + (dur || 3.2));
+    var lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2400 + 2600 * (vel || 0.45); lp.Q.value = 0.4;
+    g.connect(lp); lp.connect(FIN.audio.musicBus); lp.connect(FIN.audio.reverbSend);
+    [[1, 1, 'triangle'], [2, 0.42, 'sine'], [3.01, 0.13, 'sine'], [0.5, 0.30, 'sine']]
+      .forEach(function (h) {
+        var o = ctx.createOscillator();
+        o.type = h[2]; o.frequency.value = f * h[0];
+        var og = ctx.createGain(); og.gain.value = h[1];
+        o.connect(og); og.connect(g);
+        o.start(at); o.stop(at + (dur || 3.2) + 0.1);
+      });
+  }
+  function sndPad(chord, at, dur, level, bright) {
+    if (!FIN.audio) return;
+    var ctx = FIN.audio.ctx;
+    var lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = bright ? 1500 : 820; lp.Q.value = 0.3;
+    var g = ctx.createGain();
+    var peak = 0.052 * (level || 1);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(peak, at + Math.min(1.6, dur * 0.4));
+    g.gain.setValueAtTime(peak, at + Math.max(0.1, dur - 1.4));
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.6);
+    lp.connect(g); g.connect(FIN.audio.musicBus); g.connect(FIN.audio.reverbSend);
+    chord.p.forEach(function (midi) {
+      [-5, 5].forEach(function (cents) {
+        var o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.value = sndFreq(midi);
+        o.detune.value = cents;
+        var og = ctx.createGain(); og.gain.value = 0.16;
+        o.connect(og); og.connect(lp);
+        o.start(at); o.stop(at + dur + 0.8);
+      });
+    });
+  }
+  function sndBass(midi, at, dur, level) {
+    if (!FIN.audio) return;
+    var ctx = FIN.audio.ctx, f = sndFreq(midi);
+    var g = ctx.createGain();
+    var peak = 0.085 * (level || 1);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(peak, at + 0.05);
+    g.gain.exponentialRampToValueAtTime(peak * 0.45, at + dur * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    g.connect(FIN.audio.musicBus);
+    [[1, 1], [2, 0.35]].forEach(function (h) {
+      var o = ctx.createOscillator();
+      o.type = 'sine'; o.frequency.value = f * h[0];
+      var og = ctx.createGain(); og.gain.value = h[1];
+      o.connect(og); og.connect(g);
+      o.start(at); o.stop(at + dur + 0.1);
+    });
+  }
+  function sndScheduleBar(barIdx, at, variation) {
+    var bar = SND_BARS[barIdx % SND_BARS.length];
+    var chord = SND_CHORDS[bar.c];
+    sndPad(chord, at, SND_BAR + 1.7, 0.92, false);
+    sndBass(chord.b, at, SND_BAR * 0.92, 0.9);
+    bar.mel.forEach(function (n) { sndPiano(n[1], at + n[0], n[2], 3.4); });
+    if (variation) {
+      /* second time round, a quiet arpeggio threads the pad */
+      chord.p.forEach(function (midi, i) {
+        sndPiano(midi + 12, at + 0.45 + i * 0.9, 0.16, 2.6);
+      });
+    }
+  }
+  /* the finale score, seconds from the lever falling; the coda
+     (45s on) is the extended tail the morning is left ringing in */
+  var SND_FINALE = (function () {
+    var ev = [];
+    function pad(t, dur, c, lvl, bright) { ev.push({ t: t, k: 'pad', dur: dur, c: c, lvl: lvl, bright: bright }); }
+    function piano(t, midi, vel, dur) { ev.push({ t: t, k: 'piano', midi: midi, vel: vel, dur: dur || 3.6 }); }
+    function bass(t, midi, dur, lvl) { ev.push({ t: t, k: 'bass', midi: midi, dur: dur, lvl: lvl || 1 }); }
+    /* 0-8 leaving December */
+    pad(0, 4.6, 'C', 0.85); bass(0, 48, 3.4, 0.9);
+    piano(0.25, 76, .48); piano(1.5, 79, .40); piano(2.7, 76, .42);
+    pad(4, 4.6, 'Am', 0.9); bass(4, 45, 3.4, 0.9);
+    piano(4.4, 72, .42); piano(5.6, 71, .36); piano(6.8, 72, .40);
+    /* 8-18 the last ten seconds, rising under the countdown */
+    pad(8, 5.4, 'F', 0.95); bass(8, 41, 4.2, 0.95);
+    piano(8, 72, .40); piano(10, 74, .42); piano(12, 76, .46);
+    pad(13, 5.4, 'Am', 1.05, true); bass(13, 45, 4.2, 1);
+    piano(14, 79, .50); piano(16, 81, .52); piano(17.4, 79, .34);
+    /* 18-26 midnight */
+    pad(18, 6.2, 'C9', 1.25, true); bass(18, 48, 5.2, 1.15);
+    [72, 76, 79, 84].forEach(function (m, i) { piano(18 + i * 0.18, m, .55 - i * 0.05, 4.2); });
+    piano(19.4, 79, .52); piano(20.6, 76, .46); piano(21.8, 74, .40);
+    pad(22.4, 5.2, 'F', 1.1, true); bass(22.4, 41, 4.4, 1);
+    piano(22.8, 77, .50); piano(24, 76, .44); piano(25.2, 74, .40);
+    /* 26-45 back to the window seat, dawn */
+    pad(26.4, 5.6, 'C', 1.0); bass(26.4, 48, 4.6, 0.95);
+    piano(26.8, 76, .48); piano(28.4, 79, .44); piano(30, 76, .40);
+    pad(31.4, 5.6, 'Am', 0.95); bass(31.4, 45, 4.6, 0.9);
+    piano(31.8, 72, .44); piano(33.4, 71, .38); piano(35, 72, .40);
+    pad(36.4, 5.2, 'F', 0.95); bass(36.4, 41, 4.4, 0.9);
+    piano(36.8, 69, .44); piano(38.4, 72, .42); piano(39.8, 77, .46);
+    pad(41, 5.4, 'C9', 0.95); bass(41, 48, 4.6, 0.9);
+    piano(41.4, 76, .46); piano(43, 74, .38); piano(44.4, 72, .40, 4.6);
+    /* 45-74 coda: the motif once more, slower, then let it ring */
+    pad(46, 6.4, 'Am', 0.9); bass(46, 45, 5.4, 0.85);
+    piano(46.4, 76, .46, 4.4); piano(48.4, 72, .38, 4.2); piano(50.2, 71, .34, 4.2);
+    pad(52, 6.4, 'F', 0.9); bass(52, 41, 5.4, 0.85);
+    piano(52.4, 69, .42, 4.4); piano(54.2, 72, .40, 4.2); piano(56, 77, .44, 4.4);
+    pad(58, 6.4, 'C', 0.9); bass(58, 48, 5.4, 0.85);
+    piano(58.4, 79, .44, 4.6); piano(60.4, 76, .38, 4.4); piano(62.2, 74, .34, 4.4);
+    pad(64, 6.2, 'Dm', 0.85); bass(64, 38, 5.2, 0.8);
+    piano(64.4, 77, .40, 4.6); piano(66.4, 76, .36, 4.6);
+    pad(68, 9.5, 'C9', 0.95); bass(68, 48, 8.5, 0.9);
+    [72, 76, 79].forEach(function (m, i) { piano(68 + i * 0.55, m, .42 - i * 0.05, 6.5); });
+    piano(71.5, 76, .36, 7.5);
+    ev.sort(function (a, b) { return a.t - b.t; });
+    return ev;
+  })();
+  function sndScheduler() {
+    if (!FIN.audio) return;
+    var ctx = FIN.audio.ctx;
+    var horizon = ctx.currentTime + 0.45;
+    if (SND.mode === 'finale') {
+      while (SND.finalePtr < SND_FINALE.length) {
+        var ev = SND_FINALE[SND.finalePtr];
+        var at = SND.finaleStartAt + ev.t;
+        if (at > horizon) break;
+        SND.finalePtr++;
+        if (at < ctx.currentTime - 0.25) continue;   // jumped timeline: skip, never burst
+        var when = Math.max(at, ctx.currentTime + 0.02);
+        if (ev.k === 'pad') sndPad(SND_CHORDS[ev.c], when, ev.dur, ev.lvl, ev.bright);
+        else if (ev.k === 'piano') sndPiano(ev.midi, when, ev.vel, ev.dur);
+        else sndBass(ev.midi, when, ev.dur, ev.lvl);
+      }
+      if (ctx.currentTime >= SND.finaleStartAt + SND_FINALE_END) {
+        /* the coda has rung out: hand the night back to the loop */
+        SND.mode = 'journey';
+        SND.barIndex = 0; SND.loopCount = 0;
+        SND.nextBarAt = ctx.currentTime + 0.15;
+      }
+      return;
+    }
+    if (!SND.nextBarAt) SND.nextBarAt = ctx.currentTime + 0.12;
+    while (SND.nextBarAt < horizon) {
+      sndScheduleBar(SND.barIndex, Math.max(SND.nextBarAt, ctx.currentTime + 0.02),
+        SND.loopCount % 2 === 1);
+      SND.barIndex++;
+      if (SND.barIndex >= SND_BARS.length) { SND.barIndex = 0; SND.loopCount++; }
+      SND.nextBarAt += SND_BAR;
+      if (SND.nextBarAt < ctx.currentTime - SND_BAR) SND.nextBarAt = ctx.currentTime + 0.12;
+    }
+  }
+  function sndFinaleStart() {
+    if (!FIN.audio) return;
+    var ctx = FIN.audio.ctx;
+    SND.mode = 'finale';
+    SND.finalePtr = 0;
+    SND.finaleStartAt = ctx.currentTime + 0.06 - FIN.t;
+    /* dip the journey loop's tail so the departure downbeat lands clean */
+    var g = FIN.audio.musicBus.gain, now = ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setTargetAtTime(0.30, now, 0.10);
+    g.setTargetAtTime(0.92, now + 0.55, 0.55);
+    sndScheduler();
+  }
+  function sndNoiseLoop(filterType, freq, q) {
+    var ctx = FIN.audio.ctx;
+    var src = ctx.createBufferSource();
+    src.buffer = FIN.audio.noiseBuf; src.loop = true;
+    src.playbackRate.value = 0.7 + Math.random() * 0.5;
+    var filter = ctx.createBiquadFilter();
+    filter.type = filterType; filter.frequency.value = freq; filter.Q.value = q || 0.6;
+    var g = ctx.createGain(); g.gain.value = 0;
+    src.connect(filter); filter.connect(g); g.connect(FIN.audio.trackFilter);
+    src.start();
+    return g;
+  }
   function finAudioInit() {
     if (FIN.audio) {
       if (FIN.audio.ctx.state === 'suspended') FIN.audio.ctx.resume();
@@ -5988,14 +6216,161 @@
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       var ctx = new AC();
+      var comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -20; comp.ratio.value = 3.5;
+      comp.attack.value = 0.01; comp.release.value = 0.28;
+      comp.connect(ctx.destination);
       var master = ctx.createGain();
       master.gain.value = FIN.muted ? 0 : 0.9;
-      master.connect(ctx.destination);
-      var noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      master.connect(comp);
+      var musicDuck = ctx.createGain(); musicDuck.gain.value = 0.88;
+      musicDuck.connect(master);
+      var musicBus = ctx.createGain(); musicBus.gain.value = 0.92;
+      musicBus.connect(musicDuck);
+      /* generated hall: decaying noise impulse, no sampled reverb */
+      var verb = ctx.createConvolver();
+      var irLen = Math.floor(ctx.sampleRate * 2.8);
+      var ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
+      for (var ch = 0; ch < 2; ch++) {
+        var d = ir.getChannelData(ch);
+        for (var i = 0; i < irLen; i++) {
+          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.6);
+        }
+      }
+      verb.buffer = ir;
+      var verbGain = ctx.createGain(); verbGain.gain.value = 0.34;
+      verb.connect(verbGain); verbGain.connect(musicBus);
+      var reverbSend = ctx.createGain(); reverbSend.gain.value = 0.55;
+      reverbSend.connect(verb);
+      var sfxBus = ctx.createGain(); sfxBus.gain.value = 1;
+      sfxBus.connect(master);
+      /* rail sound is muffled a little from the window seat */
+      var trackFilter = ctx.createBiquadFilter();
+      trackFilter.type = 'lowpass'; trackFilter.frequency.value = 4200; trackFilter.Q.value = 0.4;
+      var trackBus = ctx.createGain(); trackBus.gain.value = 1;
+      trackFilter.connect(trackBus); trackBus.connect(master);
+      var noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       var data = noiseBuf.getChannelData(0);
-      for (var i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-      FIN.audio = { ctx: ctx, master: master, noiseBuf: noiseBuf };
+      var last = 0;
+      for (var j = 0; j < data.length; j++) {
+        /* pinkish noise: kinder for rumble and sea than raw white */
+        var white = Math.random() * 2 - 1;
+        last = last * 0.94 + white * 0.06;
+        data[j] = (last * 3.2 + white * 0.35) * 0.55;
+      }
+      FIN.audio = {
+        ctx: ctx, master: master, noiseBuf: noiseBuf,
+        musicBus: musicBus, musicDuck: musicDuck, reverbSend: reverbSend,
+        sfxBus: sfxBus, trackFilter: trackFilter, trackBus: trackBus
+      };
+      FIN.audio.rumble = sndNoiseLoop('lowpass', 150, 0.5);
+      FIN.audio.hiss = sndNoiseLoop('bandpass', 950, 0.45);
+      FIN.audio.sea = sndNoiseLoop('lowpass', 480, 0.4);
+      /* slow sea swell under everything, even at a standstill */
+      var lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
+      var lfoGain = ctx.createGain(); lfoGain.gain.value = 0.006;
+      lfo.connect(lfoGain); lfoGain.connect(FIN.audio.sea.gain);
+      FIN.audio.sea.gain.value = 0.013;
+      lfo.start();
+      SND.started = true;
+      SND.nextBarAt = ctx.currentTime + 0.15;
+      if (FIN.phase === 'run') sndFinaleStart();
+      sndScheduler();
+      if (!SND.timer) SND.timer = setInterval(sndScheduler, 140);
+      if (ctx.state === 'suspended') ctx.resume();
     } catch (e) { FIN.audio = null; }
+  }
+  /* the first tap, click or key anywhere brings the sound in */
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (type) {
+    addEventListener(type, function () { finAudioInit(); }, { capture: true, passive: true });
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && FIN.audio && FIN.audio.ctx.state === 'suspended') {
+      FIN.audio.ctx.resume();
+    }
+  });
+  function sndClick(gain, freq, pan, when) {
+    if (!FIN.audio) return;
+    var ctx = FIN.audio.ctx, t0 = ctx.currentTime + (when || 0);
+    var src = ctx.createBufferSource();
+    src.buffer = FIN.audio.noiseBuf; src.loop = true;
+    var filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass'; filter.frequency.value = freq; filter.Q.value = 1.1;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(gain, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.055);
+    src.connect(filter); filter.connect(g);
+    if (ctx.createStereoPanner) {
+      var p = ctx.createStereoPanner(); p.pan.value = pan || 0;
+      g.connect(p); p.connect(FIN.audio.trackFilter);
+    } else {
+      g.connect(FIN.audio.trackFilter);
+    }
+    src.start(t0); src.stop(t0 + 0.12);
+    /* the low thump under the click */
+    var osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(165, t0);
+    osc.frequency.exponentialRampToValueAtTime(92, t0 + 0.07);
+    var og = ctx.createGain();
+    og.gain.setValueAtTime(gain * 0.55, t0);
+    og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+    osc.connect(og); og.connect(FIN.audio.trackFilter);
+    osc.start(t0); osc.stop(t0 + 0.14);
+  }
+  /* per-frame rail sound: rhythm and weight follow the speed */
+  function sndTick(dt) {
+    if (!FIN.audio || dt <= 0) return;
+    var v = Math.max(0, speedNow);
+    var accel = dt > 0 ? (v - SND.prevSpeed) / dt : 0;
+    SND.prevSpeed = v;
+    /* clickety-clack: one double-click per rail joint */
+    if (v > 0.25) {
+      SND.jointPhase += v * dt / 3.6;
+      if (SND.jointPhase >= 1) {
+        SND.jointPhase -= Math.floor(SND.jointPhase);
+        var cg = 0.020 + 0.088 * Math.min(1, v / 7);
+        var gap = Math.max(0.07, Math.min(0.24, 0.85 / v));
+        SND.panFlip = -SND.panFlip;
+        sndClick(cg, 1650 + Math.random() * 500, 0.22 * SND.panFlip, 0);
+        sndClick(cg * 0.82, 1350 + Math.random() * 450, -0.18 * SND.panFlip, gap);
+      }
+    } else {
+      SND.jointPhase = Math.min(SND.jointPhase, 0.92);
+    }
+    /* steam chuffs, two to a wheel turn, keenest while pulling away */
+    if (v > 0.35) {
+      SND.chuffPhase += v * dt / (2 * Math.PI * 0.92) * 2;
+      if (SND.chuffPhase >= 1) {
+        SND.chuffPhase -= Math.floor(SND.chuffPhase);
+        var pull = FIN.phase === 'run' && FIN.t < 9 ? 1.5 : 1;
+        var effort = Math.min(1, 0.35 + Math.max(0, accel) * 0.9) * pull;
+        finSndChuff(Math.min(1, v / 9) * effort);
+      }
+    }
+    SND.gainTimer -= dt;
+    if (SND.gainTimer > 0) return;
+    SND.gainTimer = 0.12;
+    var ctx = FIN.audio.ctx, now = ctx.currentTime;
+    var sf = Math.min(1, v / 8);
+    var stopped = v < 0.08;
+    FIN.audio.rumble.gain.setTargetAtTime(stopped ? 0.004 : 0.012 + 0.085 * sf, now, 0.25);
+    FIN.audio.hiss.gain.setTargetAtTime(stopped ? 0.0015 : 0.004 + 0.030 * sf, now, 0.25);
+    var muffled = (typeof mode !== 'undefined' && mode === 'inside');
+    if (muffled !== SND.muffled) {
+      SND.muffled = muffled;
+      FIN.audio.trackFilter.frequency.setTargetAtTime(muffled ? 950 : 4200, now, 0.4);
+    }
+    /* music breathes with the scene: fuller at midnight, calm at rest */
+    var duck = 0.88;
+    if (SND.mode === 'finale') {
+      duck = FIN.phase === 'run'
+        ? (FIN.t >= 17.5 && FIN.t < 27 ? 1.0 : 0.93)
+        : 0.82;   // coda, after the seat is handed back
+    } else if (stopped) {
+      duck = 0.82;
+    }
+    FIN.audio.musicDuck.gain.setTargetAtTime(duck, now, 0.6);
   }
   function finNoise(dur, filterType, freq, gain, when) {
     if (!FIN.audio) return;
@@ -6008,7 +6383,7 @@
     var g = ctx.createGain();
     g.gain.setValueAtTime(gain, t0);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(filter); filter.connect(g); g.connect(FIN.audio.master);
+    src.connect(filter); filter.connect(g); g.connect(FIN.audio.sfxBus);
     src.start(t0); src.stop(t0 + dur + 0.05);
   }
   function finTone(freq, dur, gain, type, when, slideTo) {
@@ -6022,7 +6397,7 @@
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(gain, t0 + 0.03);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g); g.connect(FIN.audio.master);
+    osc.connect(g); g.connect(FIN.audio.sfxBus);
     osc.start(t0); osc.stop(t0 + dur + 0.05);
   }
   function finSndTick(last) {
@@ -6040,18 +6415,52 @@
     finNoise(1.4, 'bandpass', 2400, 0.018, 0.15);
   }
   function finSndChuff(strength) {
-    finNoise(0.20, 'lowpass', 620, 0.05 + strength * 0.10);
+    if (!FIN.audio) return;
+    var ctx = FIN.audio.ctx, t0 = ctx.currentTime;
+    var src = ctx.createBufferSource();
+    src.buffer = FIN.audio.noiseBuf; src.loop = true;
+    var filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 620;
+    var g = ctx.createGain();
+    var peak = 0.016 + strength * 0.075;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(peak, t0 + 0.035);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+    src.connect(filter); filter.connect(g); g.connect(FIN.audio.trackFilter);
+    src.start(t0); src.stop(t0 + 0.3);
   }
-  function finSndBoom(delay) {
-    finNoise(1.1, 'lowpass', 240, 0.34, delay || 0);
-    finTone(74, 1.0, 0.22, 'sine', delay || 0, 42);
-    finNoise(0.7, 'highpass', 3200, 0.020, (delay || 0) + 0.25);
+  function finSndLaunch(strength) {
+    if (!FIN.audio) return;
+    var ctx = FIN.audio.ctx, t0 = ctx.currentTime;
+    var src = ctx.createBufferSource();
+    src.buffer = FIN.audio.noiseBuf; src.loop = true;
+    var filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass'; filter.Q.value = 2.2;
+    filter.frequency.setValueAtTime(700, t0);
+    filter.frequency.exponentialRampToValueAtTime(2600, t0 + 0.8);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.020 * (strength || 1), t0 + 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
+    src.connect(filter); filter.connect(g); g.connect(FIN.audio.sfxBus);
+    src.start(t0); src.stop(t0 + 1.0);
+  }
+  function finSndBoom(delay, strength) {
+    var s = strength || 1, d = delay || 0;
+    finNoise(1.2, 'lowpass', 230, 0.30 * s, d);
+    finTone(72, 1.1, 0.20 * s, 'sine', d, 41);
+    finNoise(0.7, 'highpass', 3200, 0.016 * s, d + 0.22);
+    /* the crackle that rains down after the burst */
+    for (var i = 0; i < 9; i++) {
+      finNoise(0.05, 'bandpass', 2400 + Math.random() * 2200,
+        (0.010 + Math.random() * 0.016) * s, d + 0.35 + Math.random() * 1.15);
+    }
   }
   function finSndMidnight() {
     [261.6, 329.6, 392.0, 493.9].forEach(function (f, i) {
-      finTone(f, 4.2, 0.028, 'sine', i * 0.14);
+      finTone(f, 4.2, 0.020, 'sine', i * 0.14);
     });
-    finTone(1046.5, 2.6, 0.020, 'sine', 0.1);
+    finTone(1046.5, 2.6, 0.015, 'sine', 0.1);
   }
   function finSndStamp() {
     finNoise(0.10, 'lowpass', 700, 0.42);
@@ -6392,25 +6801,69 @@
     scene.add(finSweepLight);
     finSweepGlow = glowSprite(scene, FIN_LOCO_FRONT, 3.6, 0, 6.0, 0.0, 0xffc98a);
 
-    /* --- fireworks: three gold bursts ahead, mirrored on the sea --- */
+    /* --- fireworks: a whole volley over the far sea ---
+       Peonies, chrysanthemums with trails, a tilted ring, long
+       gold willows and two-colour doubles, mirrored on the water;
+       the last two open on the sunrise side so the window seat
+       still catches them through the glass. Brightness is kept
+       in the particles themselves -- no extra light washes the
+       green coachwork out. */
+    var fwCountScale = reduced ? 0.5 : (isMobile ? 0.62 : 1);
+    var finSparkTex = makeGlowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.42)');
     var fwDefs = [
-      { t0: 18.0, pos: new THREE.Vector3(34, 44, -118), r: 17, n: 240 },
-      { t0: 19.3, pos: new THREE.Vector3(-16, 58, -152), r: 21, n: 220 },
-      { t0: 20.8, pos: new THREE.Vector3(72, 50, -96), r: 19, n: 220 }
+      { t0: 18.0, pos: [26, 42, -112],  r: 17, n: 260, type: 'peony',  life: 3.6, c1: 0xffd68c, c2: 0xff9e5e },
+      { t0: 18.7, pos: [-22, 52, -142], r: 21, n: 300, type: 'chrys',  life: 4.2, c1: 0xf2a9c4, c2: 0xfff1f6 },
+      { t0: 19.6, pos: [52, 46, -100],  r: 19, n: 240, type: 'ring',   life: 3.8, c1: 0x8fe3d8, c2: 0xb9a7f2 },
+      { t0: 20.5, pos: [-48, 40, -118], r: 16, n: 240, type: 'peony',  life: 3.6, c1: 0xb9a7f2, c2: 0xf2a9c4 },
+      { t0: 21.4, pos: [0, 58, -158],   r: 24, n: 300, type: 'willow', life: 5.6, c1: 0xffcf87, c2: 0xffb46b },
+      { t0: 22.3, pos: [64, 52, -132],  r: 20, n: 280, type: 'chrys',  life: 4.2, c1: 0xff9a7a, c2: 0xffd68c },
+      { t0: 23.2, pos: [-6, 44, -106],  r: 17, n: 260, type: 'double', life: 3.9, c1: 0x8fe3b0, c2: 0xffd68c },
+      { t0: 24.1, pos: [38, 60, -164],  r: 22, n: 300, type: 'peony',  life: 3.9, c1: 0x93b8f2, c2: 0xe8f0ff },
+      { t0: 25.2, pos: [-58, 54, -146], r: 20, n: 280, type: 'chrys',  life: 4.2, c1: 0xe88fd0, c2: 0x8fe3d8 },
+      { t0: 26.4, pos: [18, 48, -124],  r: 18, n: 260, type: 'willow', life: 5.2, c1: 0xf6c39a, c2: 0xf2a9c4 },
+      { t0: 27.8, pos: [58, 40, -110],  r: 15, n: 230, type: 'peony',  life: 3.5, c1: 0xffe3ae, c2: 0xff9e5e },
+      { t0: 29.6, pos: [70, 24, 150],   r: 12, n: 200, type: 'peony',  life: 3.4, c1: 0xf6c3d4, c2: 0xffe3ae },
+      { t0: 32.2, pos: [98, 27, 170],   r: 13, n: 210, type: 'chrys',  life: 3.8, c1: 0xffd9a0, c2: 0xf2a9c4 }
     ];
     fwDefs.forEach(function (def, bi) {
       var frng = mulberry32(3100 + bi * 77);
-      var dirs = [];
-      for (var p = 0; p < def.n; p++) {
+      var outerN = Math.round(def.n * fwCountScale);
+      var innerN = Math.round(def.n * 0.45 * fwCountScale);
+      var tilt = 0.35 + frng() * 0.5;
+      var parts = [];
+      function sphereDir() {
         var u = frng() * 2 - 1, ph = frng() * Math.PI * 2;
         var rr2 = Math.sqrt(Math.max(0, 1 - u * u));
-        dirs.push([rr2 * Math.cos(ph), u, rr2 * Math.sin(ph), 0.55 + frng() * 0.5]);
+        return [rr2 * Math.cos(ph), u, rr2 * Math.sin(ph)];
       }
+      for (var p = 0; p < outerN; p++) {
+        var dir;
+        if (def.type === 'ring') {
+          var th = (p / outerN) * Math.PI * 2 + (frng() - 0.5) * 0.05;
+          dir = [Math.cos(th), Math.sin(th) * Math.cos(tilt), Math.sin(th) * Math.sin(tilt)];
+          parts.push({ d: dir, spd: 0.95 + frng() * 0.08, inner: 0, ph: frng() });
+        } else {
+          dir = sphereDir();
+          var shellBias = def.type === 'willow'
+            ? 0.55 + frng() * 0.40
+            : 0.72 + Math.pow(frng(), 0.6) * 0.36;
+          parts.push({ d: dir, spd: shellBias, inner: 0, ph: frng() });
+        }
+      }
+      for (var q = 0; q < innerN; q++) {
+        parts.push({ d: sphereDir(), spd: 0.40 + frng() * 0.22, inner: 1, ph: frng() });
+      }
+      var TRAIL = 5;
+      var total = parts.length * TRAIL;
+      var colAttr = new THREE.BufferAttribute(new Float32Array(total * 3), 3);
       function makePoints(isSea) {
         var geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(def.n * 3), 3));
+        geo.setAttribute('position',
+          new THREE.BufferAttribute(new Float32Array(total * 3), 3));
+        geo.setAttribute('color', colAttr);
         var mat = new THREE.PointsMaterial({
-          color: 0xffd68c, size: 0.85, transparent: true, opacity: 0,
+          map: finSparkTex, vertexColors: true,
+          size: isSea ? 2.7 : 2.1, transparent: true, opacity: 0,
           depthWrite: false, depthTest: !isSea,
           blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false
         });
@@ -6421,11 +6874,16 @@
         scene.add(pts);
         return pts;
       }
-      var shell = glowSprite(scene, def.pos.x, 2, def.pos.z, 2.2, 0.0, 0xffe3ae);
+      var shell = glowSprite(scene, def.pos[0], 2, def.pos[2], 1.7, 0.0, def.c1);
       shell.visible = false;
+      var flash = glowSprite(scene, def.pos[0], def.pos[1], def.pos[2], def.r * 0.8, 0.0, def.c1);
+      flash.visible = false;
       finFireworks.push({
-        def: def, dirs: dirs, sky: makePoints(false), sea: makePoints(true), shell: shell,
-        boomed: false
+        def: def, parts: parts, trail: TRAIL,
+        sky: makePoints(false), sea: makePoints(true),
+        shell: shell, flash: flash,
+        col1: new THREE.Color(def.c1), col2: new THREE.Color(def.c2),
+        boomed: false, launched: false
       });
     });
 
@@ -6542,41 +7000,104 @@
   /* ---------- fireworks + gate + door, all from finale time ---------- */
   function finUpdateFireworks(t) {
     finFireworks.forEach(function (fw) {
-      var age = t - fw.def.t0;
+      var def = fw.def;
+      var age = t - def.t0;
       var launch = age + 0.85;
       if (launch > 0 && age < 0) {
         var lk = launch / 0.85;
         fw.shell.visible = true;
-        fw.shell.position.set(fw.def.pos.x, 2 + (fw.def.pos.y - 2) * lk * lk, fw.def.pos.z);
-        fw.shell.material.opacity = 0.75 * lk;
+        fw.shell.position.set(def.pos[0], 2 + (def.pos[1] - 2) * lk * lk, def.pos[2]);
+        fw.shell.material.opacity = (0.55 + 0.25 * Math.sin(t * 40)) * lk;
+        if (!fw.launched) {
+          fw.launched = true;
+          if (launch < 0.4) finSndLaunch(Math.min(1.15, def.r / 20));
+        }
       } else {
         fw.shell.visible = false;
       }
       if (age >= 0 && !fw.boomed) {
         fw.boomed = true;
-        finSndBoom(0.35 + Math.abs(fw.def.pos.x) / 900);
-      }
-      [0, 0.38].forEach(function (delay, layer) {
-        var a = age - delay;
-        var pts = layer === 0 ? fw.sky : fw.sea;
-        if (a < 0 || a > 3.4) { pts.visible = false; return; }
-        pts.visible = true;
-        var pos = pts.geometry.attributes.position;
-        var spread = 1 - Math.exp(-a * 2.6);
-        for (var p = 0; p < fw.def.n; p++) {
-          var dir = fw.dirs[p];
-          var r = fw.def.r * dir[3] * spread;
-          var x = fw.def.pos.x + dir[0] * r;
-          var y = fw.def.pos.y + dir[1] * r - a * a * 2.1;
-          var z = fw.def.pos.z + dir[2] * r;
-          if (layer === 1) y = -y * 0.92;
-          pos.setXYZ(p, x, y, z);
+        /* only a burst caught as it opens makes a sound; a jumped
+           timeline (test hooks, replay scrub) stays silent */
+        if (age < 0.6) {
+          var dist = Math.sqrt(def.pos[0] * def.pos[0] + def.pos[2] * def.pos[2]);
+          finSndBoom(dist / 420, Math.min(1.2, def.r / 19));
         }
-        pos.needsUpdate = true;
-        var fade = Math.max(0, 1 - a / 3.4);
-        pts.material.opacity = (layer === 0 ? 0.92 : 0.34) * fade * fade;
-        pts.material.size = layer === 0 ? 0.85 : 1.15;
-      });
+      }
+      var seaAge = age - 0.38;
+      var skyOn = age >= 0 && age <= def.life;
+      var seaOn = seaAge >= 0 && seaAge <= def.life;
+      fw.sky.visible = skyOn;
+      fw.sea.visible = seaOn;
+      if (age >= 0 && age < 0.55) {
+        fw.flash.visible = true;
+        var fk = age / 0.55;
+        var fs = def.r * (0.55 + fk * 1.15);
+        fw.flash.scale.set(fs, fs, 1);
+        fw.flash.material.opacity = 0.34 * (1 - fk) * (1 - fk);
+      } else {
+        fw.flash.visible = false;
+      }
+      if (!skyOn && !seaOn) return;
+      var droop = def.type === 'willow' ? 3.1 : (def.type === 'ring' ? 1.15 : 1.65);
+      var trailDt = def.type === 'willow' ? 0.13 : 0.085;
+      var skyPos = fw.sky.geometry.attributes.position;
+      var seaPos = fw.sea.geometry.attributes.position;
+      var col = fw.sky.geometry.attributes.color;
+      var idx = 0;
+      for (var p = 0; p < fw.parts.length; p++) {
+        var part = fw.parts[p];
+        var base = part.inner ? fw.col2 : fw.col1;
+        var layerAge = age - (part.inner ? 0.32 : 0);
+        for (var k = 0; k < fw.trail; k++, idx++) {
+          var a = layerAge - k * trailDt;
+          if (a < 0 || a > def.life) {
+            col.setXYZ(idx, 0, 0, 0);
+            skyPos.setXYZ(idx, def.pos[0], -60, def.pos[2]);
+            seaPos.setXYZ(idx, def.pos[0], -60, def.pos[2]);
+            continue;
+          }
+          var spread = 1 - Math.exp(-a * 2.25);
+          var r = def.r * part.spd * spread;
+          var x = def.pos[0] + part.d[0] * r + a * 0.65;
+          var y = def.pos[1] + part.d[1] * r - droop * a * a;
+          var z = def.pos[2] + part.d[2] * r;
+          skyPos.setXYZ(idx, x, y, z);
+          /* the sea answers a breath later: the same burst a
+             moment younger, flattened under the surface */
+          var sa = a - 0.38;
+          if (sa < 0) {
+            seaPos.setXYZ(idx, def.pos[0], -60, def.pos[2]);
+          } else {
+            var sr = def.r * part.spd * (1 - Math.exp(-sa * 2.25));
+            seaPos.setXYZ(idx,
+              def.pos[0] + part.d[0] * sr + sa * 0.65,
+              -(def.pos[1] + part.d[1] * sr - droop * sa * sa) * 0.92,
+              def.pos[2] + part.d[2] * sr);
+          }
+          var fade = Math.pow(Math.max(0, 1 - a / def.life), 1.5);
+          var bright = fade * Math.pow(0.52, k) * 1.55;
+          /* white-hot at birth, then the burst's own colour */
+          var hot = Math.max(0, 1 - a / 0.22) * (k === 0 ? 0.85 : 0.3);
+          /* late twinkle, strongest on the long willow trails */
+          if (a > def.life * 0.42 && !reduced) {
+            var tw = 0.5 + 0.5 * Math.sin(a * 21 + part.ph * 47);
+            bright *= def.type === 'willow' ? (0.45 + 0.75 * tw) : (0.72 + 0.38 * tw);
+          }
+          col.setXYZ(idx,
+            (base.r + (1 - base.r) * hot) * bright,
+            (base.g + (1 - base.g) * hot) * bright,
+            (base.b + (1 - base.b) * hot) * bright);
+        }
+      }
+      skyPos.needsUpdate = true;
+      seaPos.needsUpdate = true;
+      col.needsUpdate = true;
+      var env = Math.min(1, age / 0.12 + 0.15);
+      fw.sky.material.opacity = 0.92 * env;
+      fw.sea.material.opacity = seaOn
+        ? 0.30 * Math.min(1, seaAge / 0.3 + 0.1) * Math.max(0, 1 - seaAge / def.life)
+        : 0;
     });
   }
   function finUpdateGate(t) {
@@ -6752,9 +7273,10 @@
     if (finSweepLight) finSweepLight.intensity = 0;
     if (finSweepGlow) finSweepGlow.material.opacity = 0;
     finFireworks.forEach(function (fw) {
-      fw.sky.visible = false; fw.sea.visible = false; fw.shell.visible = false;
+      fw.sky.visible = false; fw.sea.visible = false;
+      fw.shell.visible = false; fw.flash.visible = false;
     });
-    finFireworks.forEach(function (fw) { fw.boomed = false; });
+    finFireworks.forEach(function (fw) { fw.boomed = false; fw.launched = false; });
     speedNow = 0;
     FIN.travelStart = travel;
     FIN.phase = 'lever';
@@ -6795,6 +7317,7 @@
     finAudioInit();
     FIN.phase = 'run';
     FIN.t = 0;
+    sndFinaleStart();
     FIN.travelStart = travel;
     FIN.chuffPhase = 0;
     autoDepartDone = true;
@@ -6870,14 +7393,7 @@
     }
     finUpdateGate(t);
     finUpdateFireworks(t);
-    /* chuffs follow wheel speed */
-    if (speedNow > 0.6) {
-      FIN.chuffPhase += speedNow * dt / (2 * Math.PI * 0.92) * 4;
-      if (FIN.chuffPhase >= 1) {
-        FIN.chuffPhase -= Math.floor(FIN.chuffPhase);
-        finSndChuff(Math.min(1, speedNow / 9));
-      }
-    }
+    /* rail clicks and chuffs ride the same speed in sndTick */
     /* diary opens at the last collected month as we return to the seat;
        blank diary stays on December with its date stamp */
     if (!FIN.diarySwitched && t >= 26) {
@@ -7066,7 +7582,7 @@
       e.preventDefault();
     } else if (FIN.phase === 'lever' && e.key === 'Escape') {
       finCancelLever();
-    } else if ((e.key === 'm' || e.key === 'M') && FIN.audio) {
+    } else if (e.key === 'm' || e.key === 'M') {
       if (finMuteEl) finMuteEl.click();
     } else if ((e.key === 'n' || e.key === 'N') && mode === 'inside' &&
                FIN.phase === 'idle' && !FIN.arrived) {
@@ -7102,7 +7618,24 @@
         dist18: finDist(18), speed: speedNow, dawn: FIN.dawn,
         arrived: FIN.arrived, flipped: FIN.flipped,
         diaryMonth: diaryMonth, stoppedAt: stoppedAt, mode: mode,
+        fireworks: finFireworks.length,
+        fireworksLit: finFireworks.filter(function (fw) { return fw.sky.visible; }).length,
         photos: diaryState.photos, notes: diaryState.notes
+      };
+    }
+  };
+  window.__sound = {
+    start: finAudioInit,
+    state: function () {
+      return {
+        started: SND.started, mode: SND.mode, muted: FIN.muted,
+        ctxState: FIN.audio ? FIN.audio.ctx.state : null,
+        barIndex: SND.barIndex, loopCount: SND.loopCount,
+        finalePtr: SND.finalePtr, finaleEvents: SND_FINALE.length,
+        finaleClock: FIN.audio && SND.mode === 'finale'
+          ? FIN.audio.ctx.currentTime - SND.finaleStartAt : null,
+        speed: speedNow,
+        rumble: FIN.audio ? FIN.audio.rumble.gain.value : null
       };
     }
   };
@@ -7204,6 +7737,7 @@
       speedNow = journeyStep(dt);
       travel += speedNow * dt;
     }
+    sndTick(dt);
     /* opening dwell: the platform still holds for a few seconds
        after the train is ready, then the last train leaves the
        opening station on its own — the journey must visibly get
